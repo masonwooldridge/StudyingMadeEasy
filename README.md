@@ -6,6 +6,14 @@ Turn course PDFs into a searchable study library and a source-grounded AI tutor.
 
 StudyingMadeEasy lets each user create private courses, upload PDF notes or readings, search those materials by meaning, and ask an AI tutor questions. Tutor responses are grounded in retrieved passages and include the source document and page number used to answer.
 
+## A question, with its source
+
+I uploaded [two pages of sample graph-search notes](docs/graph-search-sample.pdf) and asked what happens when you change the order you visit neighbors in breadth-first search. StudyingMadeEasy found the explanation on page 2. Expand a citation in the app to read the passage it retrieved.
+
+![The tutor answers a breadth-first search question and shows the expanded citation to page 2 of the sample PDF.](docs/studyingmadeeasy-tutor-demo.png)
+
+*Captured in the app with sample notes. This local demo quotes the retrieved passage rather than calling the live AI model.*
+
 ## What it can do
 
 - Register and log in with JWT-based authentication

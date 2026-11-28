@@ -1,0 +1,43 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Count 2 /Kids [4 0 R 6 0 R] >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 349 >>
+stream
+BT /F1 22 Tf 60 720 Td (Sample notes: Graph Search) Tj /F1 14 Tf 0 -45 Td (Page 1: Representing a graph) Tj 0 -27 Td (An adjacency list stores a list of neighbors for every vertex.) Tj 0 -27 Td (For an undirected graph, store an edge in both adjacency lists.) Tj 0 -27 Td (The total size is proportional to the number of vertices plus edges.) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 542 >>
+stream
+BT /F1 22 Tf 60 720 Td (Sample notes: Graph Search) Tj /F1 14 Tf 0 -45 Td (Page 2: Breadth-first search and shortest paths) Tj 0 -27 Td (Breadth-first search explores an unweighted graph one layer at a time.) Tj 0 -27 Td (Changing the neighbor order in breadth-first search can change) Tj 0 -27 Td (which shortest path you find, but it cannot change the) Tj 0 -27 Td (shortest-path distance.) Tj 0 -27 Td (Example: A-B-D and A-C-D both have length two.) Tj 0 -27 Td (Whichever neighbor is visited first can determine the chosen route.) Tj ET
+endstream
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000191 00000 n 
+0000000317 00000 n 
+0000000716 00000 n 
+0000000842 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+1434
+%%EOF
