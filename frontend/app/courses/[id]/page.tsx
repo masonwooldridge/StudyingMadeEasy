@@ -59,6 +59,11 @@ function CourseWorkspace({ courseId }: { courseId: string }) {
   const [pendingUpload, setPendingUpload] = useState<PendingUpload | null>(null);
   const [uploadNotice, setUploadNotice] = useState("");
   const [libraryError, setLibraryError] = useState("");
+  const [removeCandidate, setRemoveCandidate] = useState<number | null>(null);
+  const [deleteError, setDeleteError] = useState("");
+  const [deletionNotice, setDeletionNotice] = useState("");
+  const [removing, setRemoving] = useState(false);
+  const [libraryRevision, setLibraryRevision] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
@@ -69,6 +74,8 @@ function CourseWorkspace({ courseId }: { courseId: string }) {
   const sessionInvalid = useRef(false);
   const sessionToken = useRef<string | null>(null);
   const posting = useRef(false);
+  const deleting = useRef(false);
+  const materialVersion = useRef(0);
   const canResubmit = scanReview?.can_paste &&
     scanReview.pages.every((page) => (transcripts[page]?.trim().length ?? 0) >= 15);
 
@@ -97,6 +104,10 @@ function CourseWorkspace({ courseId }: { courseId: string }) {
     setUploadNotice("");
     setError("");
     setLibraryError("");
+    setRemoveCandidate(null);
+    setDeleteError("");
+    setDeletionNotice("");
+    setRemoving(false);
     setSearchQuery("");
     setSearchResults([]);
     setResultQuery("");
@@ -176,7 +187,7 @@ function CourseWorkspace({ courseId }: { courseId: string }) {
   }, [courseId, endSession, loadDocuments, stillCurrent]);
 
   async function refreshMaterials() {
-    if (refreshing || uploading) return;
+    if (refreshing || uploading || removing) return;
     const token = localStorage.getItem("access_token");
     if (!token) return endSession();
     if (!stillCurrent(token)) return;
@@ -185,7 +196,17 @@ function CourseWorkspace({ courseId }: { courseId: string }) {
     setLibraryError("");
     try {
       const loaded = await loadDocuments(token);
-      if (!loaded || !pendingUpload) return;
+      if (!loaded) return;
+      if (removeCandidate !== null && !loaded.some(({id}) => id === removeCandidate)) {
+        setRemoveCandidate(null);
+        setDeleteError("");
+        setSearchResults([]);
+        setResultQuery("");
+        materialVersion.current++;
+        setLibraryRevision((current) => current + 1);
+        setDeletionNotice("The PDF is no longer listed in this course.");
+      }
+      if (!pendingUpload) return;
       setPendingUpload({ ...pendingUpload, checked: true, matchingCopy: loaded.some(
         (doc) => doc.filename === pendingUpload.filename && !pendingUpload.previousIds.includes(doc.id)
       ) });
@@ -197,7 +218,7 @@ function CourseWorkspace({ courseId }: { courseId: string }) {
   }
 
   async function handleUpload() {
-    if (!selectedFile || posting.current || refreshing ||
+    if (!selectedFile || posting.current || refreshing || removing ||
         (pendingUpload && (!pendingUpload.checked || pendingUpload.matchingCopy)) ||
         (scanReview && !canResubmit)) return;
     if (selectedFile.size > 20 * 1024 * 1024) {
@@ -270,6 +291,44 @@ function CourseWorkspace({ courseId }: { courseId: string }) {
     }
   }
 
+  async function deletePDF(document: Document) {
+    if (removeCandidate !== document.id || deleting.current || uploading || refreshing || pendingUpload) return;
+    const token = localStorage.getItem("access_token");
+    if (!token) return endSession();
+    if (!stillCurrent(token)) return;
+    deleting.current = true;
+    setRemoving(true);
+    setDeleteError("");
+    setDeletionNotice("");
+    try {
+      const response = await fetch(`${API_URL}/courses/${courseId}/documents/${document.id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!stillCurrent(token)) return;
+      if (response.status === 401) return endSession(token);
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        if (stillCurrent(token)) setDeleteError(typeof data?.detail === "string"
+          ? data.detail : "Couldn’t confirm removal. Refresh Materials before retrying.");
+        return;
+      }
+      setDocuments((current) => current.filter((item) => item.id !== document.id));
+      setSearchResults([]);
+      setResultQuery("");
+      setRemoveCandidate(null);
+      materialVersion.current++;
+      setLibraryRevision((current) => current + 1);
+      setDeletionNotice(`Removed ${document.filename} from this course.`);
+    } catch {
+      if (stillCurrent(token)) setDeleteError("Couldn’t confirm removal. Refresh Materials before retrying.");
+    } finally {
+      deleting.current = false;
+      setRemoving(false);
+    }
+  }
+
   async function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const query = searchQuery.trim();
@@ -279,6 +338,7 @@ function CourseWorkspace({ courseId }: { courseId: string }) {
     if (!stillCurrent(token)) return;
     setSearching(true);
     setSearchError("");
+    const version = materialVersion.current;
 
     try {
       const response = await fetch(`${API_URL}/courses/${courseId}/search`, {
@@ -286,17 +346,17 @@ function CourseWorkspace({ courseId }: { courseId: string }) {
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ query, limit: 5 }),
       });
-      if (!stillCurrent(token)) return;
+      if (!stillCurrent(token) || materialVersion.current !== version) return;
       if (response.status === 401) return endSession(token);
       const data = await response.json().catch(() => null);
-      if (!stillCurrent(token)) return;
+      if (!stillCurrent(token) || materialVersion.current !== version) return;
       if (!response.ok || !Array.isArray(data)) {
         throw new Error(typeof data?.detail === "string" ? data.detail : "Search is unavailable. Try again.");
       }
       setSearchResults(data);
       setResultQuery(query);
     } catch (err) {
-      if (stillCurrent(token)) setSearchError(err instanceof Error && err.message !== "Failed to fetch" ? err.message : "Could not connect to search. Your query is still here; try again.");
+      if (stillCurrent(token) && materialVersion.current === version) setSearchError(err instanceof Error && err.message !== "Failed to fetch" ? err.message : "Could not connect to search. Your query is still here; try again.");
     } finally {
       setSearching(false);
     }
@@ -399,7 +459,7 @@ function CourseWorkspace({ courseId }: { courseId: string }) {
               <span className="grid h-10 w-10 place-items-center rounded-full bg-[#264a38] text-xl text-white">↑</span>
               <span className="mt-3 text-sm font-extrabold">Choose a PDF</span>
               <span className="mt-1 text-xs text-[#7b817b]">Notes, readings, or slides</span>
-              <input type="file" accept="application/pdf" disabled={uploading || refreshing || !!pendingUpload} onChange={(event) => {
+              <input type="file" accept="application/pdf" disabled={uploading || refreshing || removing || !!pendingUpload} onChange={(event) => {
                 chooseFile(event.target.files?.[0] || null);
                 event.currentTarget.value = "";
               }} className="sr-only" />
@@ -428,9 +488,10 @@ function CourseWorkspace({ courseId }: { courseId: string }) {
                     : "No new file with that name is listed yet. If the upload may still be processing, refresh again before retrying."}
               </div>
             )}
-            <button onClick={handleUpload} disabled={!selectedFile || uploading || refreshing || (!!scanReview && !canResubmit) || (!!pendingUpload && (!pendingUpload.checked || pendingUpload.matchingCopy))} className="mt-3 w-full rounded-xl bg-[#b65f42] px-4 py-3 text-sm font-extrabold text-white transition hover:bg-[#994a32] disabled:opacity-40">{uploading ? "Extracting & indexing…" : pendingUpload ? "Upload again" : scanReview ? "Upload with reviewed text" : "Upload and index"}</button>
+            <button onClick={handleUpload} disabled={!selectedFile || uploading || refreshing || removing || (!!scanReview && !canResubmit) || (!!pendingUpload && (!pendingUpload.checked || pendingUpload.matchingCopy))} className="mt-3 w-full rounded-xl bg-[#b65f42] px-4 py-3 text-sm font-extrabold text-white transition hover:bg-[#994a32] disabled:opacity-40">{uploading ? "Extracting & indexing…" : pendingUpload ? "Upload again" : scanReview ? "Upload with reviewed text" : "Upload and index"}</button>
             {error && <p role="alert" className="mt-3 rounded-xl border border-[#b65f42]/20 bg-[#f0ded4] px-4 py-3 text-sm text-[#8f3f2b]">{error}</p>}
             {uploadNotice && <p role="status" className="mt-3 break-words text-sm font-bold text-[#264a38]">{uploadNotice}</p>}
+            {deletionNotice && <p role="status" className="mt-4 break-words text-sm font-bold text-[#264a38]">{deletionNotice}</p>}
             {(libraryError || pendingUpload) && (
               <div className="mt-4 space-y-2">
                 {libraryError && <p role="alert" className="text-sm text-[#8f3f2b]">{libraryError}</p>}
@@ -440,16 +501,35 @@ function CourseWorkspace({ courseId }: { courseId: string }) {
 
             <div className="mt-7 space-y-3 border-t border-[#e3ded3] pt-6">
               {documents.length === 0 && libraryError ? null : documents.length === 0 ? <p className="text-sm leading-6 text-[#687169]">No material yet. Upload your first PDF to unlock search and tutoring.</p> : documents.map((document) => (
-                <div key={document.id} className="flex items-center gap-3 rounded-xl border border-[#e0dbcf] bg-white p-3.5">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#f0ded4] text-[10px] font-extrabold text-[#8f3f2b]">PDF</span>
-                  <div className="min-w-0"><p className="truncate text-sm font-bold">{document.filename}</p><p className="mt-0.5 text-xs text-[#7b817b]">Indexed {new Date(document.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p></div>
-                </div>
+                <article key={document.id} className="rounded-xl border border-[#e0dbcf] bg-white p-3.5">
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#f0ded4] text-[10px] font-extrabold text-[#8f3f2b]">PDF</span>
+                    <div className="min-w-0 flex-1"><p className="break-words text-sm font-bold">{document.filename}</p><p className="mt-0.5 text-xs text-[#687169]">Indexed {new Date(document.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p></div>
+                    <button type="button" aria-label={`Remove PDF ${document.filename}`} aria-expanded={removeCandidate === document.id}
+                      disabled={uploading || refreshing || removing || !!pendingUpload}
+                      onClick={() => {setRemoveCandidate(removeCandidate === document.id ? null : document.id); setDeleteError("");}}
+                      className="focus-ring shrink-0 rounded px-1 py-2 text-xs font-extrabold text-[#783c29] underline disabled:opacity-40">Remove</button>
+                  </div>
+                  {removeCandidate === document.id && (
+                    <div className="mt-3 rounded-lg border border-[#e8d4c9] bg-[#fff8ed] p-3">
+                      <p className="text-sm leading-6 text-[#633d2d]">Remove this PDF, its searchable text, and its saved passages from this course? Answers already open may still show excerpts.</p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button type="button" onClick={() => void deletePDF(document)} disabled={removing || uploading || refreshing || !!pendingUpload}
+                          className="focus-ring rounded-lg bg-[#783c29] px-3 py-2 text-xs font-extrabold text-white disabled:opacity-50">{removing ? "Removing…" : "Remove from course"}</button>
+                        <button type="button" onClick={() => {setRemoveCandidate(null); setDeleteError("");}} disabled={removing}
+                          className="focus-ring rounded-lg border border-[#cfc9bc] px-3 py-2 text-xs font-extrabold text-[#455148] disabled:opacity-50">Cancel removal</button>
+                        {deleteError && <button type="button" onClick={refreshMaterials} disabled={refreshing || removing} className="focus-ring text-xs font-extrabold text-[#264a38] underline disabled:opacity-50">Refresh Materials</button>}
+                      </div>
+                      {deleteError && <p role="alert" className="mt-2 text-xs leading-5 text-[#783c29]">{deleteError}</p>}
+                    </div>
+                  )}
+                </article>
               ))}
             </div>
           </section>
         </div>
 
-        <SavedPassages courseId={courseId} hasNotes={documents.length > 0} />
+        <SavedPassages key={libraryRevision} courseId={courseId} hasNotes={documents.length > 0} />
 
         <section className="mt-7 grid gap-5 md:grid-cols-3">
           <button onClick={() => router.push(`/courses/${course.id}/tutor`)} className="lift group rounded-[22px] border border-[#264a38]/20 bg-[#264a38] p-6 text-left text-white"><span className="text-xs font-bold uppercase tracking-[0.16em] text-white/55">Ready now</span><h3 className="display-type mt-8 text-3xl font-semibold">AI Tutor</h3><p className="mt-2 text-sm leading-6 text-white/65">Ask follow-up questions with context and cited pages.</p><span className="mt-7 inline-block text-sm font-bold">Start a conversation <span className="transition group-hover:ml-1">→</span></span></button>

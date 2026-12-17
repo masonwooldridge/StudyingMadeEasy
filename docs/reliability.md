@@ -16,6 +16,7 @@ This covers the known failures below. It is not a guarantee that every PDF is re
 | The model times out, returns a partial reply, or uses an unknown citation | Shows the retrieved passages as excerpts only, without presenting a generated answer. | Open the passage or try again later. |
 | A citation points to a real excerpt that does not support the claim | The citation number may still be valid. The app has not verified the claim. | Check the excerpt against the PDF. Ask one narrower question if several sources are needed. |
 | A question depends on multiple sections or PDFs | Dense search can find only part of the evidence. | Ask each part separately and compare the cited pages. Do not assume an answer covers all parts. |
+| You want to remove an uploaded PDF | The course’s **Remove** action asks for confirmation, then removes the PDF from searchable material and drops its saved passages. | Keep the original if you may want it back. This does not erase excerpts already displayed, exported copies, service records, or backups. Refresh Materials first if a removal response is interrupted. |
 | The database or hosting service is down | Neither search nor upload can be trusted until the service is healthy. | Keep source files. Check API health and the database health endpoint before retrying. Contact the owner if persistent. |
 
 ## Owner checks

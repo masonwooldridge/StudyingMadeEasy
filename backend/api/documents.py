@@ -1,11 +1,14 @@
+import errno
 import json
 import logging
+import os
+import stat
 import uuid
 from pathlib import Path
 from services.embedding_service import generate_embedding
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 from pypdf.errors import PdfReadError
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -37,13 +40,14 @@ def get_user_course(
     course_id: int,
     current_user: User,
     db: Session,
+    *,
+    lock: bool = False,
 ) -> Course:
-    course = db.scalar(
-        select(Course).where(
-            Course.id == course_id,
-            Course.user_id == current_user.id,
-        )
+    query = select(Course).where(
+        Course.id == course_id,
+        Course.user_id == current_user.id,
     )
+    course = db.scalar(query.with_for_update() if lock else query)
 
     if not course:
         raise HTTPException(
@@ -175,3 +179,79 @@ def get_documents(
     ).all()
 
     return list(documents)
+
+
+def _remove_managed_pdf(file_path: str, course_id: int) -> None:
+    """Unlink only a generated filename in a real managed course directory."""
+    path = Path(file_path)
+    expected = UPLOAD_DIR / str(course_id)
+    try:
+        canonical = str(uuid.UUID(path.stem, version=4)) + ".pdf"
+    except ValueError:
+        canonical = ""
+    if path.parent not in (expected, expected.absolute()) or path.name != canonical:
+        raise HTTPException(409, "This file's storage location needs review before it can be removed.")
+
+    # Directory descriptors confine the operation even if either folder changes
+    # while we work. O_NOFOLLOW rejects symlinked directories.
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    try:
+        base_fd = os.open(UPLOAD_DIR, flags)
+    except FileNotFoundError:
+        return  # Original files can disappear when the hosting instance restarts.
+    except OSError as exc:
+        if exc.errno in (errno.ELOOP, errno.ENOTDIR):
+            raise HTTPException(409, "This file's storage location needs review before it can be removed.") from exc
+        raise
+    try:
+        try:
+            course_fd = os.open(str(course_id), flags, dir_fd=base_fd)
+        except FileNotFoundError:
+            return
+        except OSError as exc:
+            if exc.errno in (errno.ELOOP, errno.ENOTDIR):
+                raise HTTPException(409, "This file's storage location needs review before it can be removed.") from exc
+            raise
+        try:
+            info = os.stat(path.name, dir_fd=course_fd, follow_symlinks=False)
+            if not stat.S_ISREG(info.st_mode):
+                raise HTTPException(409, "This file's storage location needs review before it can be removed.")
+            os.unlink(path.name, dir_fd=course_fd)
+        except FileNotFoundError:
+            return
+        finally:
+            os.close(course_fd)
+    finally:
+        os.close(base_fd)
+
+
+@router.delete("/{document_id}", status_code=204, response_class=Response)
+def delete_document(
+    course_id: int,
+    document_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    # Keep the same lock order as bookmark writes: first the course, then the document.
+    get_user_course(course_id, current_user, db, lock=True)
+    belongs_to_course = (Document.id == document_id, Document.course_id == course_id)
+    document = db.scalar(select(Document).where(*belongs_to_course).with_for_update())
+    if document is None:
+        return Response(status_code=204)
+
+    try:
+        file_path = document.file_path
+        # The database cascades this delete to indexed chunks and their bookmarks.
+        # Roll back if disk cleanup fails. A commit failure may leave the original
+        # absent but the index intact; a retry tolerates a missing original.
+        db.execute(delete(Document).where(*belongs_to_course))
+        _remove_managed_pdf(file_path, course_id)
+        db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as exc:
+        db.rollback()
+        logger.exception("Document deletion could not be confirmed (course %s, document %s)", course_id, document_id)
+        raise HTTPException(500, "Couldn't confirm removal. Refresh the document list before retrying.") from exc
+    return Response(status_code=204)
