@@ -2,7 +2,9 @@ from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
 
-def extract_pdf_pages(file_path: str, *, max_pages: int | None = None) -> list[dict]:
+def extract_pdf_pages(file_path: str, *, max_pages: int | None = None,
+                      scanned_pages: list[int] | None = None) -> list[dict]:
+    """Return selectable text by physical page; optionally note images with little text."""
     reader = PdfReader(file_path)
 
     if reader.is_encrypted:
@@ -17,6 +19,13 @@ def extract_pdf_pages(file_path: str, *, max_pages: int | None = None) -> list[d
 
         text = text.strip()
 
+        if scanned_pages is not None:
+            visible_chars = sum(char.isalnum() for char in text)
+            if (visible_chars < 24 and len(page.images)) or (
+                not text and (page.get_contents() is not None or page.get("/Annots"))
+            ):
+                scanned_pages.append(page_number)
+                continue
         if text:
             pages.append(
                 {

@@ -18,7 +18,7 @@ I uploaded [two pages of sample graph-search notes](docs/graph-search-sample.pdf
 
 - Register and log in with JWT-based authentication
 - Create and browse private courses
-- Upload text-based PDFs (up to 20 MB and 250 pages); scanned PDFs need OCR first
+- Upload PDFs up to 20 MB and 250 pages. For pages without readable text, upload a searchable copy or paste a reviewed transcription for up to 12 pages.
 - Extract text page by page with `pypdf`
 - Split documents into searchable chunks
 - Generate normalized, 384-dimensional embeddings with `all-MiniLM-L6-v2`
@@ -46,7 +46,7 @@ flowchart LR
 When a PDF is uploaded, the backend extracts each page, chunks its text, and creates a normalized embedding for every chunk. A search or tutor question is embedded with the same model, then compared with stored course chunks using pgvector cosine distance. The most relevant passages become the context supplied to the OpenAI API, along with the question and recent chat history. Uploaded documents are not sent as whole files. The similarity score ranks excerpts; it does not verify that an excerpt answers the question.
 
 Uploads are added to the course only after text extraction and indexing both
-succeed. The retrieval benchmark and its current limitations are documented in
+succeed. Image-only and pen-stroke pages are flagged rather than silently skipped. A reviewed transcription is identified in its source excerpt; automatic handwriting recognition is not enabled. The retrieval benchmark and its current limitations are documented in
 [backend/evals](backend/evals/README.md).
 
 ## Technology

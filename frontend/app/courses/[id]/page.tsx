@@ -20,6 +20,8 @@ type Document = {
   created_at: string;
 };
 
+type ScanReview = { pages: number[]; message: string; can_paste: boolean };
+
 type SearchResult = {
   chunk_id: number;
   document_id: number;
@@ -42,6 +44,17 @@ export default function CoursePage() {
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [scanReview, setScanReview] = useState<ScanReview | null>(null);
+  const [transcripts, setTranscripts] = useState<Record<number, string>>({});
+  const canResubmit = scanReview?.can_paste &&
+    scanReview.pages.every((page) => (transcripts[page]?.trim().length ?? 0) >= 15);
+
+  function chooseFile(file: File | null) {
+    setSelectedFile(file);
+    setScanReview(null);
+    setTranscripts({});
+    setError("");
+  }
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
@@ -114,7 +127,7 @@ export default function CoursePage() {
   }, [courseId, loadDocuments, router]);
 
   async function handleUpload() {
-    if (!selectedFile) {
+    if (!selectedFile || uploading || (scanReview && !canResubmit)) {
       return;
     }
 
@@ -137,6 +150,7 @@ export default function CoursePage() {
       const formData = new FormData();
 
       formData.append("file", selectedFile);
+      if (scanReview && canResubmit) formData.append("reviewed_transcripts", JSON.stringify(transcripts));
 
       const response = await fetch(
         `${API_URL}/courses/${courseId}/documents`,
@@ -152,10 +166,15 @@ export default function CoursePage() {
       const data = await response.json().catch(() => null);
 
       if (!response.ok) {
-        throw new Error(typeof data?.detail === "string" ? data.detail : "Could not upload document");
+        const detail = data?.detail;
+        if (detail?.code === "scan_pages_need_text" && Array.isArray(detail.pages)) {
+          setScanReview(detail);
+          return;
+        }
+        throw new Error(typeof detail === "string" ? detail : "Could not upload document");
       }
 
-      setSelectedFile(null);
+      chooseFile(null);
 
       await loadDocuments(token);
     } catch (err) {
@@ -292,10 +311,27 @@ export default function CoursePage() {
               <span className="grid h-10 w-10 place-items-center rounded-full bg-[#264a38] text-xl text-white">↑</span>
               <span className="mt-3 text-sm font-extrabold">Choose a PDF</span>
               <span className="mt-1 text-xs text-[#7b817b]">Notes, readings, or slides</span>
-              <input type="file" accept="application/pdf" onChange={(event) => setSelectedFile(event.target.files?.[0] || null)} className="sr-only" />
+              <input type="file" accept="application/pdf" disabled={uploading} onChange={(event) => {
+                chooseFile(event.target.files?.[0] || null);
+                event.currentTarget.value = "";
+              }} className="sr-only" />
             </label>
-            {selectedFile && <div className="mt-3 flex items-center justify-between rounded-xl bg-[#e7dfd0] px-4 py-3 text-xs"><span className="max-w-48 truncate font-bold">{selectedFile.name}</span><button onClick={() => setSelectedFile(null)} className="text-[#687169]">Remove</button></div>}
-            <button onClick={handleUpload} disabled={!selectedFile || uploading} className="mt-3 w-full rounded-xl bg-[#b65f42] px-4 py-3 text-sm font-extrabold text-white transition hover:bg-[#994a32] disabled:opacity-40">{uploading ? "Extracting & indexing…" : "Upload and index"}</button>
+            {selectedFile && <div className="mt-3 flex items-center justify-between rounded-xl bg-[#e7dfd0] px-4 py-3 text-xs"><span className="max-w-48 truncate font-bold">{selectedFile.name}</span><button onClick={() => chooseFile(null)} disabled={uploading} className="text-[#687169]">Remove</button></div>}
+            {scanReview && (
+              <section aria-label="Scanned page review" className="mt-4 space-y-3 rounded-xl border border-[#d9c4b7] bg-[#fff8ed] p-4">
+                <p role="status" className="text-sm font-bold text-[#633d2d]">{scanReview.message}</p>
+                <p className="text-xs leading-5 text-[#633d2d]">PDF {scanReview.pages.length === 1 ? "page" : "pages"} {scanReview.pages.join(", ")}. {scanReview.can_paste ? "Paste text you’ve checked against each page, or choose a searchable PDF. If you can’t read a page, rescan it rather than guessing." : "Use a searchable PDF or split the document into smaller PDFs before trying again."}</p>
+                {scanReview.can_paste && scanReview.pages.map((page) => (
+                  <label key={page} className="block text-xs font-bold text-[#455148]">
+                    Reviewed text for page {page}
+                    <textarea value={transcripts[page] ?? ""} onChange={(event) => setTranscripts((saved) => ({ ...saved, [page]: event.target.value }))}
+                      maxLength={5000} rows={3} disabled={uploading} className="focus-ring mt-2 block w-full rounded-lg border border-[#d9d4c8] bg-white p-3 text-sm font-normal text-[#1d251f]"
+                      placeholder="Paste the text from this page. Double-check numbers and symbols." />
+                  </label>
+                ))}
+              </section>
+            )}
+            <button onClick={handleUpload} disabled={!selectedFile || uploading || (!!scanReview && !canResubmit)} className="mt-3 w-full rounded-xl bg-[#b65f42] px-4 py-3 text-sm font-extrabold text-white transition hover:bg-[#994a32] disabled:opacity-40">{uploading ? "Extracting & indexing…" : scanReview ? "Upload with reviewed text" : "Upload and index"}</button>
 
             <div className="mt-7 space-y-3 border-t border-[#e3ded3] pt-6">
               {documents.length === 0 ? <p className="text-sm leading-6 text-[#687169]">No material yet. Upload your first PDF to unlock search and tutoring.</p> : documents.map((document) => (
