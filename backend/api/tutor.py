@@ -6,6 +6,7 @@ from openai import APIError
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -16,6 +17,7 @@ from models.document_chunk import DocumentChunk
 from models.user import User
 from schemas.tutor import TutorRequest, TutorResponse, TutorSource
 from services.embedding_service import generate_embedding
+from services.generation_budget import reserve_generation
 from services.llm_service import INSUFFICIENT_EVIDENCE, TutorAnswerUnavailable, generate_tutor_answer
 from services.retrieval import passes_tutor_gate, rerank, resolve_search_query
 
@@ -32,14 +34,13 @@ def no_evidence(message: str) -> TutorResponse:
     return TutorResponse(outcome="no_evidence", answer=message, sources=[])
 
 
-def excerpt_fallback(sources: list[TutorSource]) -> TutorResponse:
+def excerpt_fallback(sources: list[TutorSource], reason: str = "I couldn’t provide a reliable explanation right now.") -> TutorResponse:
     shown = sources[:3]
     links = " ".join(f"[{source.citation}]" for source in shown)
     return TutorResponse(
         outcome="excerpts_only",
         answer=(
-            "I couldn't provide a reliable explanation right now. "
-            "These are the closest passages I found, not a verified answer. "
+            f"{reason} These are the closest passages I found, not a verified answer. "
             f"Open them to check the notes, or try again. {links}"
         ),
         sources=shown,
@@ -139,6 +140,7 @@ def ask_tutor(
 
         sources.append(
             TutorSource(
+                chunk_id=chunk.id,
                 document_id=chunk.document_id,
                 filename=filename,
                 page_number=chunk.page_number,
@@ -157,6 +159,14 @@ def ask_tutor(
         }
         for message in data.history
     ]
+
+    try:
+        if not reserve_generation(db, current_user.id):
+            return excerpt_fallback(sources, "The daily limit for AI explanations was reached.")
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.warning("Could not reserve tutor generation: %s", type(exc).__name__)
+        return excerpt_fallback(sources)
 
     try:
         answer = generate_tutor_answer(

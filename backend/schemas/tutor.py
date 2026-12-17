@@ -17,6 +17,7 @@ class TutorRequest(BaseModel):
 
 
 class TutorSource(BaseModel):
+    chunk_id: int | None = None
     document_id: int
     filename: str
     page_number: int | None

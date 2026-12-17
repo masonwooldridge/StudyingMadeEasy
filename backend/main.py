@@ -9,6 +9,7 @@ from database import engine
 from api.auth import router as auth_router
 from api.documents import router as documents_router
 from api.search import router as search_router
+from api.saved_passages import router as saved_passages_router
 from api.tutor import router as tutor_router
 app = FastAPI()
 
@@ -39,6 +40,7 @@ app.include_router(courses_router)
 app.include_router(documents_router)
 app.include_router(search_router)
 app.include_router(tutor_router)
+app.include_router(saved_passages_router)
 
 @app.get("/")
 def root():

@@ -23,8 +23,11 @@ class TutorRouteTest(unittest.TestCase):
         app.dependency_overrides[get_db] = lambda: self.db
         app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=11)
         self.client = TestClient(app)
-        self.first = SimpleNamespace(document_id=1, page_number=1, content="search trees")
-        self.second = SimpleNamespace(document_id=2, page_number=3, content="bitmap index")
+        self.reserve = patch.object(tutor, "reserve_generation", return_value=True)
+        self.generation = self.reserve.start()
+        self.addCleanup(self.reserve.stop)
+        self.first = SimpleNamespace(id=42, document_id=1, page_number=1, content="search trees")
+        self.second = SimpleNamespace(id=43, document_id=2, page_number=3, content="bitmap index")
 
     def test_optional_rerank_changes_source_order(self):
         self.db.execute.return_value.all.return_value = [
@@ -54,6 +57,17 @@ class TutorRouteTest(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.json()["outcome"], "excerpts_only")
             self.assertEqual(response.json()["sources"][0]["page_number"], 1)
+
+    def test_daily_limit_uses_excerpts_without_calling_model(self):
+        self.db.execute.return_value.all.return_value = [(self.first, "trees.pdf", 0.2)]
+        self.generation.return_value = False
+        with patch.object(tutor, "generate_embedding", return_value=[0.1] * 384), patch.object(
+            tutor, "generate_tutor_answer"
+        ) as generate:
+            response = self.client.post("/courses/1/tutor", json={"question": "search trees"})
+        self.assertEqual(response.json()["outcome"], "excerpts_only")
+        self.assertIn("daily limit", response.json()["answer"])
+        generate.assert_not_called()
 
     def test_provider_abstention_does_not_pass_off_search_hits_as_evidence(self):
         self.db.execute.return_value.all.return_value = [(self.first, "trees.pdf", 0.2)]

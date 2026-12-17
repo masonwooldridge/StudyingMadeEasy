@@ -21,7 +21,9 @@ anything. Don't install tracking just for a five-person pilot.
    friction getting from account creation to course to PDF to a cited answer.
 4. Ask what felt better or worse than their usual method. Note workflow blockers,
    not the private note contents.
-5. After seven days, ask whether they used it again for a real study session.
+5. If they want to revisit an excerpt, let them try saving the passage in the tutor
+   and finding it again under Saved passages. This keeps references to excerpts,
+   not the chat. After seven days, ask whether they used it again for a real study session.
    Track voluntary use separately from completing a prompted follow-up task.
 
 | Measure | Initial decision rule, not an industry benchmark |
@@ -39,3 +41,17 @@ market demand.
 **Not part of this release:** mass outreach, payment, new tracking, or turning the
 fixed sample into a public unmetered AI endpoint. Before a bigger release, verify
 capacity, cost controls, data handling, and recovery using the [reliability guide](reliability.md).
+
+
+### First/return rehearsal
+
+A synthetic student completed the local phone-size path from homepage to registration,
+one PDF upload, a retrieved citation, and an intentionally saved passage. Signing out,
+signing in again, and reopening the course restored that same source page. Other
+accounts and other courses could not use the bookmark. Generation was simulated;
+PDF parsing, vector search, account/session endpoints and persistence were real.
+
+On one 18-page held-out lecture fixture, splitting explicit compound questions
+retrieved all exact answer-bearing passages for 13/16 questions, up from 11/16. It still found related but inadequate context for all six
+unsupported prompts. Treat this as retrieval evidence only; do not switch the
+default based on those results.

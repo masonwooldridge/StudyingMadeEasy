@@ -244,7 +244,7 @@ export default function DashboardPage() {
                   <p className="mt-3 line-clamp-2 text-sm leading-6 text-[#687169]">{course.description || "A focused space for notes, readings, and questions."}</p>
                   <div className="mt-auto flex items-center justify-between border-t border-[#e3ded3] pt-5">
                     <span className="text-xs font-semibold text-[#7b817b]">Added {new Date(course.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
-                    <button onClick={() => router.push(`/courses/${course.id}`)} className="focus-ring flex items-center gap-2 text-sm font-extrabold text-[#264a38]">Open <span className="transition group-hover:translate-x-1">→</span></button>
+                    <button aria-label={`Open ${course.name}`} onClick={() => router.push(`/courses/${course.id}`)} className="focus-ring flex items-center gap-2 text-sm font-extrabold text-[#264a38]">Open <span className="transition group-hover:translate-x-1">→</span></button>
                   </div>
                 </article>
               ))}

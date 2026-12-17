@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Brand from "../../components/brand";
+import SavedPassages from "../../components/saved-passages";
 import { API_URL } from "../../lib/api";
 
 type Course = {
@@ -351,9 +352,18 @@ function CourseWorkspace({ courseId }: { courseId: string }) {
             <h1 className="display-type max-w-4xl text-5xl font-semibold leading-[0.98] tracking-[-0.045em] sm:text-7xl">{course.name}</h1>
             <p className="mt-5 max-w-2xl text-lg leading-8 text-[#687169]">{course.description || "A focused home for your readings, notes, and questions."}</p>
           </div>
-          <button onClick={() => router.push(`/courses/${course.id}/tutor`)} className="focus-ring group flex items-center justify-between gap-8 rounded-full bg-[#264a38] px-6 py-4 text-sm font-extrabold text-white transition hover:bg-[#173326]">
-            Open AI tutor <span className="transition group-hover:translate-x-1">→</span>
-          </button>
+          {documents.length || libraryError ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <button onClick={() => router.push(`/courses/${course.id}/tutor`)} className="focus-ring group flex items-center justify-between gap-8 rounded-full bg-[#264a38] px-6 py-4 text-sm font-extrabold text-white transition hover:bg-[#173326]">
+                Open AI tutor <span aria-hidden="true" className="transition group-hover:translate-x-1">→</span>
+              </button>
+              {documents.length > 0 && <a href="#saved-passages" className="focus-ring rounded-full border border-[#cfc9bc] px-4 py-3 text-sm font-extrabold text-[#264a38] hover:bg-white">Saved passages</a>}
+            </div>
+          ) : (
+            <a href="#course-materials" className="focus-ring flex items-center justify-between gap-8 rounded-full bg-[#264a38] px-6 py-4 text-sm font-extrabold text-white hover:bg-[#173326]">
+              Add your first PDF <span aria-hidden="true">↓</span>
+            </a>
+          )}
         </section>
 
         <div className="mt-10 grid gap-7 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)]">
@@ -382,7 +392,7 @@ function CourseWorkspace({ courseId }: { courseId: string }) {
             )}
           </section>
 
-          <section className="rounded-[26px] border border-[#d9d4c8] bg-[#fbfaf6] p-6 sm:p-8">
+          <section id="course-materials" className={`scroll-mt-6 rounded-[26px] border border-[#d9d4c8] bg-[#fbfaf6] p-6 sm:p-8 ${documents.length === 0 && !libraryError ? "order-first lg:order-last" : ""}`}>
             <div className="flex items-end justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#7b817b]">Course library</p><h2 className="display-type mt-2 text-3xl font-semibold">Materials</h2></div><span className="display-type text-4xl text-[#b65f42]">{documents.length}</span></div>
 
             <label className="paper-grid focus-ring mt-6 flex cursor-pointer flex-col items-center rounded-2xl border border-dashed border-[#aaa394] bg-[#f6f3eb] px-5 py-7 text-center">
@@ -438,6 +448,8 @@ function CourseWorkspace({ courseId }: { courseId: string }) {
             </div>
           </section>
         </div>
+
+        <SavedPassages courseId={courseId} hasNotes={documents.length > 0} />
 
         <section className="mt-7 grid gap-5 md:grid-cols-3">
           <button onClick={() => router.push(`/courses/${course.id}/tutor`)} className="lift group rounded-[22px] border border-[#264a38]/20 bg-[#264a38] p-6 text-left text-white"><span className="text-xs font-bold uppercase tracking-[0.16em] text-white/55">Ready now</span><h3 className="display-type mt-8 text-3xl font-semibold">AI Tutor</h3><p className="mt-2 text-sm leading-6 text-white/65">Ask follow-up questions with context and cited pages.</p><span className="mt-7 inline-block text-sm font-bold">Start a conversation <span className="transition group-hover:ml-1">→</span></span></button>

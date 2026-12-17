@@ -68,12 +68,14 @@ export default function LoginPage() {
     >
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label className="mb-2 block text-sm font-bold text-[#344239]">
+            <label htmlFor="login-email" className="mb-2 block text-sm font-bold text-[#344239]">
               Email
             </label>
 
             <input
+              id="login-email"
               type="email"
+              autoComplete="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               required
@@ -83,12 +85,14 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-bold text-[#344239]">
+            <label htmlFor="login-password" className="mb-2 block text-sm font-bold text-[#344239]">
               Password
             </label>
 
             <input
+              id="login-password"
               type="password"
+              autoComplete="current-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               required
@@ -98,7 +102,7 @@ export default function LoginPage() {
           </div>
 
           {error && (
-            <p className="rounded-xl border border-[#b65f42]/20 bg-[#f0ded4] px-4 py-3 text-sm text-[#8f3f2b]">
+            <p role="alert" className="rounded-xl border border-[#b65f42]/20 bg-[#f0ded4] px-4 py-3 text-sm text-[#8f3f2b]">
               {error}
             </p>
           )}

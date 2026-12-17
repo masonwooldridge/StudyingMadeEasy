@@ -211,3 +211,13 @@ Uploaded PDFs are currently saved to the backend's local `uploads/` directory. T
 See the [retrieval benchmark](backend/evals/README.md) for the labeled test
 fixture, reproducible commands, and comparison against optional reranking.
 The current cosine baseline remains the default.
+
+
+### Pilot generation limits
+
+By default the tutor attempts at most 20 generated explanations per account and 150
+site-wide in a UTC day. Configure `TUTOR_DAILY_ACCOUNT_LIMIT` and
+`TUTOR_DAILY_SITE_LIMIT` on the backend; setting either to 0 disables generation
+without disabling PDF search, saved passages, or access to relevant excerpts.
+The database records daily counts only. A reserved attempt may count even if the
+provider fails. This is a request ceiling, not a guarantee of a specific bill.

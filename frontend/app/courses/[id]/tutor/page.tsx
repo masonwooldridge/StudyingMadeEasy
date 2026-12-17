@@ -7,6 +7,7 @@ import { API_URL } from "../../../lib/api";
 
 type Source = {
   document_id: number;
+  chunk_id?: number | null;
   filename: string;
   page_number: number | null;
   content: string;
@@ -46,6 +47,20 @@ function CitedAnswer({ content, sources, messageIndex }: { content: string; sour
   })}</p>;
 }
 
+function PassageBookmark({ chunkId, state, onSave }: {
+  chunkId: number;
+  state?: string;
+  onSave: (chunkId: number) => Promise<void>;
+}) {
+  return <div className="mt-3 flex flex-wrap items-center gap-2">
+    <button type="button" onClick={() => void onSave(chunkId)} disabled={state === "saving" || state === "saved"}
+      className="focus-ring rounded-full border border-[#dce4d7] bg-[#f1f5ed] px-3 py-1.5 text-xs font-extrabold text-[#264a38] disabled:opacity-65">
+      {state === "saving" ? "Saving…" : state === "saved" ? "Saved to course" : "Save passage"}
+    </button>
+    {state && state !== "saving" && state !== "saved" && <p role="status" className="text-xs text-[#783c29]">{state}</p>}
+  </div>;
+}
+
 export default function TutorPage() {
   const params = useParams<{ id: string }>();
   return <TutorConversation key={params.id} courseId={params.id} />;
@@ -59,12 +74,16 @@ function TutorConversation({ courseId }: { courseId: string }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const active = useRef<AbortController | null>(null);
+  const bookmarkRequests = useRef(new Map<number, AbortController>());
+  const [bookmarkState, setBookmarkState] = useState<Record<number, string>>({});
 
   useEffect(() => {
     function handleSessionChange(event: StorageEvent) {
       if (event.key !== "access_token" || event.oldValue === event.newValue) return;
       active.current?.abort();
       setMessages([]);
+      setBookmarkState({});
+      bookmarkRequests.current.forEach((request) => request.abort());
       setQuestion("");
       setLoading(false);
       setError("");
@@ -72,7 +91,9 @@ function TutorConversation({ courseId }: { courseId: string }) {
       else router.replace("/dashboard");
     }
     window.addEventListener("storage", handleSessionChange);
+    const activeBookmarks = bookmarkRequests.current;
     return () => {
+      activeBookmarks.forEach((request) => request.abort());
       window.removeEventListener("storage", handleSessionChange);
       active.current?.abort();
     };
@@ -190,6 +211,43 @@ function TutorConversation({ courseId }: { courseId: string }) {
     }
   }
 
+  async function savePassage(chunkId: number) {
+    if (bookmarkRequests.current.has(chunkId)) return;
+    const token = localStorage.getItem("access_token");
+    if (!token) return router.replace("/login");
+    const request = new AbortController();
+    const timeout = window.setTimeout(() => request.abort("timeout"), 12_000);
+    bookmarkRequests.current.set(chunkId, request);
+    const update = (value: string) => setBookmarkState((prev) => ({ ...prev, [chunkId]: value }));
+    const isCurrent = () => localStorage.getItem("access_token") === token &&
+      (!request.signal.aborted || request.signal.reason === "timeout");
+    update("saving");
+    try {
+      const result = await fetch(`${API_URL}/courses/${courseId}/saved-passages/${chunkId}`, {
+        method: "PUT", headers: { Authorization: `Bearer ${token}` }, signal: request.signal,
+      });
+      if (!isCurrent()) return;
+      if (result.status === 401) {
+        localStorage.removeItem("access_token");
+        setMessages([]);
+        setQuestion("");
+        setBookmarkState({});
+        router.replace("/login");
+      } else if (result.status === 409) {
+        update("Your saved list is full. Remove an older passage in the course and try again.");
+      } else if (!result.ok) {
+        update("Couldn’t save this passage. Try again.");
+      } else {
+        update("saved");
+      }
+    } catch {
+      if (isCurrent()) update("Couldn’t confirm the save. You can safely try again.");
+    } finally {
+      window.clearTimeout(timeout);
+      bookmarkRequests.current.delete(chunkId);
+    }
+  }
+
   function clearConversation() {
     setMessages([]);
     setError("");
@@ -199,7 +257,7 @@ function TutorConversation({ courseId }: { courseId: string }) {
     <main className="min-h-screen bg-[#f3f0e8] text-[#1d251f]">
       <header className="sticky top-0 z-20 border-b border-[#d9d4c8] bg-[#f8f6f0]/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
-          <button onClick={() => router.push(`/courses/${courseId}`)} className="focus-ring flex items-center gap-2 rounded-full py-2 text-sm font-bold text-[#455148]"><span>←</span><span className="hidden sm:inline">Back to course</span></button>
+          <button aria-label="Back to course" onClick={() => router.push(`/courses/${courseId}`)} className="focus-ring flex items-center gap-2 rounded-full py-2 text-sm font-bold text-[#455148]"><span>←</span><span className="hidden sm:inline">Back to course</span></button>
           <Brand compact />
           <button onClick={clearConversation} disabled={loading || messages.length === 0} className="focus-ring rounded-full border border-[#cbc5b8] px-4 py-2 text-xs font-bold text-[#687169] disabled:opacity-35">Clear chat</button>
         </div>
@@ -243,6 +301,8 @@ function TutorConversation({ courseId }: { courseId: string }) {
                             <span aria-hidden="true" className="shrink-0 text-[#52685a] group-open:rotate-180">⌄</span>
                           </summary>
                           <p className="mt-4 whitespace-pre-wrap border-t border-[#ece8df] pt-4 text-xs leading-6 text-[#687169]">{source.content}</p>
+                          {typeof source.chunk_id === "number" &&
+                            <PassageBookmark chunkId={source.chunk_id} state={bookmarkState[source.chunk_id]} onSave={savePassage} />}
                         </details>
                       ))}
                     </div>
