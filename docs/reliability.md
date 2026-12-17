@@ -7,6 +7,8 @@ This covers the known failures below. It is not a guarantee that every PDF is re
 | Wrong file type, damaged or encrypted PDF, or upload over the size/page limit | Rejects it before creating a searchable document. | Export a clean, unlocked PDF. Split long files. |
 | A PDF has flagged scanned pages | Shows physical page numbers and refuses to silently index only the other pages. | Paste checked text for each flagged page, or upload a searchable copy. Re-scan anything unreadable. |
 | A PDF has an OCR layer, a dense diagram, or handwriting beside typed text | May not detect what the selectable text missed. | Compare the excerpt with the original. For important numbers, formulas, or captions, upload a checked typed copy. |
+| A blank divider or a one-line title over a full-page scan appears | Blank dividers are skipped. Near-full-page raster images with sparse selectable text are flagged for review; a small diagram with a typed caption is not flagged just for being an image. | Check the original PDF for notes embedded in diagrams or longer OCR layers. |
+| The worker is already hashing a password or indexing another PDF | The pilot worker allows one active password hash and one indexing job per process. A busy signup/login waits briefly, then asks for a retry; a second PDF is rejected before being added. | Keep your file or login details, then retry. This is a queue limit, not a statement about maximum traffic. |
 | Indexing fails halfway through | Rolls back instead of keeping an empty or half-indexed document. | Keep the original and retry once the error clears. |
 | The upload response is lost, or the upload saved but Materials won’t refresh | Lets you check Materials before retrying an uncertain upload; a confirmed save is labeled separately. | Refresh Materials first. If the connection dropped during a slow upload, wait another moment and check again before retrying. This isn't a server-side guarantee against duplicates. |
 | The connection drops during a question | Keeps the successful chat and restores the unsent prompt when safe. | Check the connection and send it again. There is no automatic resend. |
@@ -31,3 +33,14 @@ This covers the known failures below. It is not a guarantee that every PDF is re
 ## Independent retrieval check
 
 On three new synthetic PDFs (algorithms, SQL, and systems; 12 total pages), the current search returned all required pages for 10 of 12 answerable questions. A prototype that searched compound questions in separate parts raised that to 11 of 12. Both approaches still surfaced related excerpts for 3 of 5 unsupported questions, and both missed one required page. The prototype stays off in production: this small test measures pages retrieved, not whether generated claims are correct.
+
+
+### Pilot capacity spot-check
+
+With the embedding model warm, three synthetic password hashes in one process
+peaked at approximately 416 MiB without the password queue and 296 MiB with
+the proposed serialized queue. In a separate bounded local run, the warm API plus
+a 12-page synthetic index and one auth operation peaked at 346 MiB. These are
+local high-water marks, not Render latency or a load-capacity claim. Password
+hash parameters are unchanged. Keep the pilot small and verify actual hosting
+limits, wake times, and provider load before making sign-up broadly public.

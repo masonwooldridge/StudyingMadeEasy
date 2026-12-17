@@ -1,11 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from dependencies import get_current_user
 from database import get_db
 from models.user import User
 from schemas.auth import LoginRequest, RegisterRequest, TokenResponse
 from schemas.user import UserResponse
+from services.pilot_capacity import password_lane
 from security import (
     create_access_token,
     hash_password,
@@ -37,13 +39,18 @@ def register(
             detail="Email is already registered",
         )
 
-    user = User(
-        email=data.email,
-        hashed_password=hash_password(data.password),
-    )
+    with password_lane():
+        hashed = hash_password(data.password)
+    user = User(email=data.email, hashed_password=hashed)
 
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        if db.scalar(select(User.id).where(User.email == data.email)) is not None:
+            raise HTTPException(status_code=409, detail="Email is already registered") from None
+        raise
     db.refresh(user)
 
     return user
@@ -61,10 +68,11 @@ def login(
         select(User).where(User.email == data.email)
     )
 
-    if not user or not verify_password(
-        data.password,
-        user.hashed_password,
-    ):
+    valid = False
+    if user:
+        with password_lane():
+            valid = verify_password(data.password, user.hashed_password)
+    if not valid:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",

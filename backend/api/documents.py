@@ -6,6 +6,7 @@ import stat
 import uuid
 from pathlib import Path
 from services.embedding_service import generate_embedding
+from services.pilot_capacity import pdf_indexing_lane
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 from pypdf.errors import PdfReadError
 from sqlalchemy import delete, select
@@ -78,6 +79,16 @@ def upload_document(
             detail="Only PDF files are supported",
         )
 
+    try:
+        with pdf_indexing_lane():
+            return _index_uploaded_pdf(course_id, file, db, reviewed_transcripts)
+    finally:
+        file.file.close()
+
+
+def _index_uploaded_pdf(
+    course_id: int, file: UploadFile, db: Session, reviewed_transcripts: str | None,
+) -> Document:
     original_filename = Path(file.filename or "document.pdf").name
 
     course_directory = UPLOAD_DIR / str(course_id)
@@ -154,8 +165,6 @@ def upload_document(
             raise
         logger.exception("Document indexing failed (course %s)", course_id)
         raise HTTPException(500, "Couldn't index the PDF. Nothing was added; please try again.") from exc
-    finally:
-        file.file.close()
 
 
     return document

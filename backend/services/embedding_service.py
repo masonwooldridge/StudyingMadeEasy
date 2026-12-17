@@ -1,10 +1,12 @@
 import os
 import platform
 from functools import lru_cache
+from threading import Lock
 
 import numpy as np
 
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+_MODEL_INIT_LOCK = Lock()
 
 
 def _embedding_backend() -> str:
@@ -19,7 +21,7 @@ def _embedding_backend() -> str:
 
 
 @lru_cache(maxsize=1)
-def _get_model():
+def _load_model():
     if _embedding_backend() == "fastembed":
         from fastembed import TextEmbedding
 
@@ -28,6 +30,12 @@ def _get_model():
     from sentence_transformers import SentenceTransformer
 
     return SentenceTransformer(MODEL_NAME)
+
+
+def _get_model():
+    # lru_cache alone does not collapse concurrent misses; lock through initialization.
+    with _MODEL_INIT_LOCK:
+        return _load_model()
 
 
 def generate_embedding(text: str) -> list[float]:
