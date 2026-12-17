@@ -26,6 +26,7 @@ I uploaded [two pages of sample graph-search notes](docs/graph-search-sample.pdf
 - Rank course material using cosine distance
 - Ask a RAG-powered AI tutor questions about uploaded material
 - Open a numbered citation at the matching excerpt, with its filename and page
+- Ask across a course or open **Ask** next to one PDF to restrict the tutor to that file
 - Continue a tutor conversation with frontend-managed history and focused follow-up search
 
 ## How it works

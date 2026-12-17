@@ -364,14 +364,14 @@ function CourseWorkspace({ courseId }: { courseId: string }) {
 
   if (sessionEnded) {
     return <main className="grid min-h-screen place-items-center bg-[#f3f0e8]">
-      <p role="status" className="px-6 text-sm font-bold text-[#687169]">Session ended. Redirecting to sign in.</p>
+      <p role="status" className="px-6 text-sm font-bold text-[#515c53]">Session ended. Redirecting to sign in.</p>
     </main>;
   }
 
   if (loading) {
     return (
       <main className="grid min-h-screen place-items-center bg-[#f3f0e8]">
-        <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#687169]">Opening course</p>
+        <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#515c53]">Opening course</p>
       </main>
     );
   }
@@ -408,9 +408,9 @@ function CourseWorkspace({ courseId }: { courseId: string }) {
       <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
         <section className="grid gap-8 border-b border-[#d9d4c8] pb-12 lg:grid-cols-[1fr_auto] lg:items-end">
           <div>
-            <p className="mb-4 text-xs font-extrabold uppercase tracking-[0.22em] text-[#b65f42]">Course workspace</p>
+            <p className="mb-4 text-xs font-extrabold uppercase tracking-[0.22em] text-[#8b472f]">Course workspace</p>
             <h1 className="display-type max-w-4xl text-5xl font-semibold leading-[0.98] tracking-[-0.045em] sm:text-7xl">{course.name}</h1>
-            <p className="mt-5 max-w-2xl text-lg leading-8 text-[#687169]">{course.description || "A focused home for your readings, notes, and questions."}</p>
+            <p className="mt-5 max-w-2xl text-lg leading-8 text-[#515c53]">{course.description || "A focused home for your readings, notes, and questions."}</p>
           </div>
           {documents.length || libraryError ? (
             <div className="flex flex-wrap items-center gap-3">
@@ -429,22 +429,22 @@ function CourseWorkspace({ courseId }: { courseId: string }) {
         <div className="mt-10 grid gap-7 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)]">
           <section className="rounded-[26px] border border-[#d9d4c8] bg-[#fbfaf6] p-6 sm:p-8">
             <div className="flex items-start justify-between gap-4">
-              <div><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#b65f42]">Knowledge search</p><h2 className="display-type mt-2 text-3xl font-semibold">Find an idea, not just a word.</h2></div>
+              <div><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#8b472f]">Knowledge search</p><h2 className="display-type mt-2 text-3xl font-semibold">Find an idea, not just a word.</h2></div>
               <span className="hidden rounded-full bg-[#e7dfd0] px-3 py-1 text-xs font-bold text-[#264a38] sm:block">Semantic</span>
             </div>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-[#687169]">Search across your uploaded material by meaning. Try a concept, process, or question.</p>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-[#515c53]">Search across your uploaded material by meaning. Try a concept, process, or question.</p>
             <form onSubmit={handleSearch} className="mt-6 flex flex-col gap-3 sm:flex-row">
-              <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="e.g. How does light become stored energy?" className="focus-ring min-w-0 flex-1 rounded-xl border border-[#cfc9bc] bg-white px-4 py-3.5 text-sm outline-none focus:border-[#264a38]" />
+              <input aria-label="Search course notes" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="e.g. How does light become stored energy?" className="focus-ring min-w-0 flex-1 rounded-xl border border-[#cfc9bc] bg-white px-4 py-3.5 text-sm outline-none focus:border-[#264a38]" />
               <button type="submit" disabled={searching || !searchQuery.trim() || documents.length === 0} className="rounded-xl bg-[#1d251f] px-6 py-3.5 text-sm font-bold text-white disabled:opacity-40">{searching ? "Searching…" : "Search notes"}</button>
             </form>
 
             {searchError && <p role="alert" className="mt-4 text-sm text-[#8f3f2b]">{searchError}</p>}
             {resultQuery && (
               <div className="mt-7 space-y-3 border-t border-[#e3ded3] pt-6">
-                <p className="break-words text-xs font-bold text-[#687169]">Results for: {resultQuery}</p>
-                {searchResults.length === 0 ? <p className="text-sm text-[#687169]">No close matches found. Try a broader question.</p> : searchResults.map((result) => (
+                <p className="break-words text-xs font-bold text-[#515c53]">Results for: {resultQuery}</p>
+                {searchResults.length === 0 ? <p className="text-sm text-[#515c53]">No close matches found. Try a broader question.</p> : searchResults.map((result) => (
                   <article key={result.chunk_id} className="rounded-2xl border border-[#e0dbcf] bg-white p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-bold text-[#687169]"><span>{result.filename}{result.page_number !== null && ` · Page ${result.page_number}`}</span><span className="rounded-full bg-[#edf0e9] px-2.5 py-1 text-[#264a38]">{Math.round(result.similarity * 100)}% match</span></div>
+                    <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-bold text-[#515c53]"><span>{result.filename}{result.page_number !== null && ` · Page ${result.page_number}`}</span><span className="rounded-full bg-[#edf0e9] px-2.5 py-1 text-[#264a38]">{Math.round(result.similarity * 100)}% match</span></div>
                     <p className="mt-3 line-clamp-4 text-sm leading-6 text-[#455148]">{result.content}</p>
                   </article>
                 ))}
@@ -453,18 +453,18 @@ function CourseWorkspace({ courseId }: { courseId: string }) {
           </section>
 
           <section id="course-materials" className={`scroll-mt-6 rounded-[26px] border border-[#d9d4c8] bg-[#fbfaf6] p-6 sm:p-8 ${documents.length === 0 && !libraryError ? "order-first lg:order-last" : ""}`}>
-            <div className="flex items-end justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#7b817b]">Course library</p><h2 className="display-type mt-2 text-3xl font-semibold">Materials</h2></div><span className="display-type text-4xl text-[#b65f42]">{documents.length}</span></div>
+            <div className="flex items-end justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#515c53]">Course library</p><h2 className="display-type mt-2 text-3xl font-semibold">Materials</h2></div><span className="display-type text-4xl text-[#8b472f]">{documents.length}</span></div>
 
             <label className="paper-grid focus-ring mt-6 flex cursor-pointer flex-col items-center rounded-2xl border border-dashed border-[#aaa394] bg-[#f6f3eb] px-5 py-7 text-center">
               <span className="grid h-10 w-10 place-items-center rounded-full bg-[#264a38] text-xl text-white">↑</span>
               <span className="mt-3 text-sm font-extrabold">Choose a PDF</span>
-              <span className="mt-1 text-xs text-[#7b817b]">Notes, readings, or slides</span>
+              <span className="mt-1 text-xs text-[#515c53]">Notes, readings, or slides</span>
               <input type="file" accept="application/pdf" disabled={uploading || refreshing || removing || !!pendingUpload} onChange={(event) => {
                 chooseFile(event.target.files?.[0] || null);
                 event.currentTarget.value = "";
               }} className="sr-only" />
             </label>
-            {selectedFile && <div className="mt-3 flex items-center justify-between rounded-xl bg-[#e7dfd0] px-4 py-3 text-xs"><span className="max-w-48 truncate font-bold">{selectedFile.name}</span><button onClick={() => chooseFile(null)} disabled={uploading || refreshing || (!!pendingUpload && !pendingUpload.checked)} className="text-[#687169]">Remove</button></div>}
+            {selectedFile && <div className="mt-3 flex items-center justify-between rounded-xl bg-[#e7dfd0] px-4 py-3 text-xs"><span className="max-w-48 truncate font-bold">{selectedFile.name}</span><button onClick={() => chooseFile(null)} disabled={uploading || refreshing || (!!pendingUpload && !pendingUpload.checked)} className="text-[#515c53]">Remove</button></div>}
             {scanReview && (
               <section aria-label="Scanned page review" className="mt-4 space-y-3 rounded-xl border border-[#d9c4b7] bg-[#fff8ed] p-4">
                 <p role="status" className="text-sm font-bold text-[#633d2d]">{scanReview.message}</p>
@@ -500,11 +500,13 @@ function CourseWorkspace({ courseId }: { courseId: string }) {
             )}
 
             <div className="mt-7 space-y-3 border-t border-[#e3ded3] pt-6">
-              {documents.length === 0 && libraryError ? null : documents.length === 0 ? <p className="text-sm leading-6 text-[#687169]">No material yet. Upload your first PDF to unlock search and tutoring.</p> : documents.map((document) => (
+              {documents.length === 0 && libraryError ? null : documents.length === 0 ? <p className="text-sm leading-6 text-[#515c53]">No material yet. Upload your first PDF to unlock search and tutoring.</p> : documents.map((document) => (
                 <article key={document.id} className="rounded-xl border border-[#e0dbcf] bg-white p-3.5">
                   <div className="flex items-center gap-3">
                     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#f0ded4] text-[10px] font-extrabold text-[#8f3f2b]">PDF</span>
-                    <div className="min-w-0 flex-1"><p className="break-words text-sm font-bold">{document.filename}</p><p className="mt-0.5 text-xs text-[#687169]">Indexed {new Date(document.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p></div>
+                    <div className="min-w-0 flex-1"><p className="break-words text-sm font-bold">{document.filename}</p><p className="mt-0.5 text-xs text-[#515c53]">Indexed {new Date(document.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p></div>
+                    <a href={`/courses/${courseId}/documents/${document.id}/tutor`} aria-label={`Ask about ${document.filename}`}
+                      className="focus-ring shrink-0 rounded bg-[#eef4ea] px-2 py-2 text-xs font-extrabold text-[#264a38] hover:bg-[#e2eade]">Ask</a>
                     <button type="button" aria-label={`Remove PDF ${document.filename}`} aria-expanded={removeCandidate === document.id}
                       disabled={uploading || refreshing || removing || !!pendingUpload}
                       onClick={() => {setRemoveCandidate(removeCandidate === document.id ? null : document.id); setDeleteError("");}}
@@ -532,9 +534,9 @@ function CourseWorkspace({ courseId }: { courseId: string }) {
         <SavedPassages key={libraryRevision} courseId={courseId} hasNotes={documents.length > 0} />
 
         <section className="mt-7 grid gap-5 md:grid-cols-3">
-          <button onClick={() => router.push(`/courses/${course.id}/tutor`)} className="lift group rounded-[22px] border border-[#264a38]/20 bg-[#264a38] p-6 text-left text-white"><span className="text-xs font-bold uppercase tracking-[0.16em] text-white/55">Ready now</span><h3 className="display-type mt-8 text-3xl font-semibold">AI Tutor</h3><p className="mt-2 text-sm leading-6 text-white/65">Ask follow-up questions with context and cited pages.</p><span className="mt-7 inline-block text-sm font-bold">Start a conversation <span className="transition group-hover:ml-1">→</span></span></button>
-          <div className="rounded-[22px] border border-[#d9d4c8] bg-[#fbfaf6] p-6"><span className="rounded-full bg-[#e7dfd0] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#687169]">Coming soon</span><h3 className="display-type mt-8 text-3xl font-semibold">Practice sets</h3><p className="mt-2 text-sm leading-6 text-[#687169]">Turn your readings into focused recall questions and quizzes.</p></div>
-          <div className="rounded-[22px] border border-[#d9d4c8] bg-[#fbfaf6] p-6"><span className="rounded-full bg-[#e7dfd0] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#687169]">Coming soon</span><h3 className="display-type mt-8 text-3xl font-semibold">Study progress</h3><p className="mt-2 text-sm leading-6 text-[#687169]">See which concepts are solid and which need another pass.</p></div>
+          <button onClick={() => router.push(`/courses/${course.id}/tutor`)} className="lift group rounded-[22px] border border-[#264a38]/20 bg-[#264a38] p-6 text-left text-white"><span className="text-xs font-bold uppercase tracking-[0.16em] text-white/80">Ready now</span><h3 className="display-type mt-8 text-3xl font-semibold">AI Tutor</h3><p className="mt-2 text-sm leading-6 text-white/85">Ask follow-up questions with context and cited pages.</p><span className="mt-7 inline-block text-sm font-bold">Start a conversation <span className="transition group-hover:ml-1">→</span></span></button>
+          <div className="rounded-[22px] border border-[#d9d4c8] bg-[#fbfaf6] p-6"><span className="rounded-full bg-[#e7dfd0] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#515c53]">Coming soon</span><h3 className="display-type mt-8 text-3xl font-semibold">Practice sets</h3><p className="mt-2 text-sm leading-6 text-[#515c53]">Turn your readings into focused recall questions and quizzes.</p></div>
+          <div className="rounded-[22px] border border-[#d9d4c8] bg-[#fbfaf6] p-6"><span className="rounded-full bg-[#e7dfd0] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#515c53]">Coming soon</span><h3 className="display-type mt-8 text-3xl font-semibold">Study progress</h3><p className="mt-2 text-sm leading-6 text-[#515c53]">See which concepts are solid and which need another pass.</p></div>
         </section>
       </div>
     </main>

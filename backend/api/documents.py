@@ -190,6 +190,18 @@ def get_documents(
     return list(documents)
 
 
+@router.get("/{document_id}", response_model=DocumentResponse)
+def get_document_metadata(
+    course_id: int, document_id: int,
+    db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
+):
+    get_user_course(course_id, current_user, db)
+    document = db.scalar(select(Document).where(Document.course_id == course_id, Document.id == document_id))
+    if document is None:
+        raise HTTPException(404, "This PDF isn’t in the course anymore.")
+    return document
+
+
 def _remove_managed_pdf(file_path: str, course_id: int) -> None:
     """Unlink only a generated filename in a real managed course directory."""
     path = Path(file_path)

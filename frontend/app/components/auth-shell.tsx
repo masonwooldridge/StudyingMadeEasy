@@ -47,13 +47,13 @@ export default function AuthShell({
         <section className="flex items-center justify-center px-6 py-12 sm:px-12 lg:px-20">
           <div className="w-full max-w-md">
             <div className="mb-12 lg:hidden"><Brand /></div>
-            <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#b65f42]">{eyebrow}</p>
+            <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#8b472f]">{eyebrow}</p>
             <h1 className="display-type mt-4 text-5xl font-semibold leading-none tracking-[-0.04em] text-[#1d251f]">
               {title}
             </h1>
-            <p className="mt-4 leading-7 text-[#687169]">{subtitle}</p>
+            <p className="mt-4 leading-7 text-[#515c53]">{subtitle}</p>
             <div className="mt-9">{children}</div>
-            <div className="mt-8 border-t border-[#d9d4c8] pt-6 text-sm text-[#687169]">{footer}</div>
+            <div className="mt-8 border-t border-[#d9d4c8] pt-6 text-sm text-[#515c53]">{footer}</div>
           </div>
         </section>
       </div>

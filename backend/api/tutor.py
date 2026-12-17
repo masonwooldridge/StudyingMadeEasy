@@ -22,7 +22,7 @@ from services.llm_service import INSUFFICIENT_EVIDENCE, TutorAnswerUnavailable, 
 from services.retrieval import passes_tutor_gate, rerank, resolve_search_query
 
 router = APIRouter(
-    prefix="/courses/{course_id}/tutor",
+    prefix="/courses/{course_id}",
     tags=["tutor"],
 )
 
@@ -48,7 +48,7 @@ def excerpt_fallback(sources: list[TutorSource], reason: str = "I couldn’t pro
 
 
 @router.post(
-    "",
+    "/tutor",
     response_model=TutorResponse,
 )
 def ask_tutor(
@@ -57,6 +57,23 @@ def ask_tutor(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    return _answer_course_question(course_id, data, db, current_user)
+
+
+@router.post("/documents/{document_id}/tutor", response_model=TutorResponse)
+def ask_pdf_tutor(
+    course_id: int,
+    document_id: int,
+    data: TutorRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return _answer_course_question(course_id, data, db, current_user, document_id=document_id)
+
+
+def _answer_course_question(
+    course_id: int, data: TutorRequest, db: Session, current_user: User, *, document_id: int | None = None
+) -> TutorResponse:
     course = db.scalar(
         select(Course).where(
             Course.id == course_id,
@@ -69,6 +86,13 @@ def ask_tutor(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Course not found",
         )
+
+    filters = [Document.course_id == course_id, DocumentChunk.embedding.is_not(None)]
+    if document_id is not None:
+        found = db.scalar(select(Document.id).where(Document.id == document_id, Document.course_id == course_id))
+        if found is None:
+            raise HTTPException(404, "This PDF isn’t in the course anymore.")
+        filters.append(Document.id == document_id)
 
     search_query = resolve_search_query(
         data.question, [(message.role, message.content) for message in data.history]
@@ -91,15 +115,14 @@ def ask_tutor(
             Document,
             DocumentChunk.document_id == Document.id,
         )
-        .where(
-            Document.course_id == course_id,
-            DocumentChunk.embedding.is_not(None),
-        )
+        .where(*filters)
         .order_by(distance)
         .limit(data.limit)
     ).all()
 
     if not results:
+        if document_id is not None:
+            return no_evidence("This PDF doesn’t have any searchable text. Check it in Materials or try all course notes.")
         return no_evidence("There are no searchable notes in this course yet. Add a PDF in Materials, then try again.")
 
     relevant_results = []
@@ -118,6 +141,8 @@ def ask_tutor(
     relevant_results = relevant_results[:MAX_CONTEXT_CHUNKS]
 
     if not relevant_results:
+        if document_id is not None:
+            return no_evidence("I didn’t find enough evidence in this PDF. Try a narrower question or switch to all course notes.")
         return no_evidence(
             "I couldn't find enough relevant information in your uploaded course materials. "
             "Try a more specific question or add the page that covers it."

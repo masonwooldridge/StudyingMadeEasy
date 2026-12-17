@@ -58,6 +58,28 @@ class TutorRouteTest(unittest.TestCase):
             self.assertEqual(response.json()["outcome"], "excerpts_only")
             self.assertEqual(response.json()["sources"][0]["page_number"], 1)
 
+    def test_missing_pdf_never_runs_course_wide_retrieval(self):
+        self.db.scalar.side_effect = [object(), None]
+        with patch.object(tutor, "generate_embedding") as embed, patch.object(tutor, "generate_tutor_answer") as answer:
+            response = self.client.post("/courses/1/documents/99/tutor", json={"question": "search trees"})
+        self.assertEqual(response.status_code, 404)
+        embed.assert_not_called()
+        answer.assert_not_called()
+        self.db.execute.assert_not_called()
+
+    def test_pdf_path_adds_course_and_document_filters(self):
+        self.db.scalar.side_effect = [object(), 1]
+        self.db.execute.return_value.all.return_value = [(self.first, "trees.pdf", 0.25)]
+        with patch.object(tutor, "generate_embedding", return_value=[0.1] * 384), patch.object(
+            tutor, "generate_tutor_answer", return_value="From this PDF [1]"
+        ):
+            response = self.client.post("/courses/1/documents/1/tutor", json={"question": "search trees"})
+        self.assertEqual(response.status_code, 200, response.text)
+        q = str(self.db.execute.call_args.args[0])
+        self.assertIn("documents.course_id =", q)
+        self.assertIn("documents.id =", q)
+        self.assertEqual(response.json()["sources"][0]["document_id"], 1)
+
     def test_daily_limit_uses_excerpts_without_calling_model(self):
         self.db.execute.return_value.all.return_value = [(self.first, "trees.pdf", 0.2)]
         self.generation.return_value = False
