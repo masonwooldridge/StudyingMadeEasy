@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Brand from "../../components/brand";
 import { API_URL } from "../../lib/api";
@@ -31,11 +31,20 @@ type SearchResult = {
   similarity: number;
 };
 
-export default function CoursePage() {
-  const params = useParams();
-  const router = useRouter();
+type PendingUpload = {
+  filename: string;
+  previousIds: number[];
+  checked: boolean;
+  matchingCopy: boolean;
+};
 
-  const courseId = params.id;
+export default function CoursePage() {
+  const { id } = useParams<{id: string}>();
+  return <CourseWorkspace key={id} courseId={id} />;
+}
+
+function CourseWorkspace({ courseId }: { courseId: string }) {
+  const router = useRouter();
 
   const [course, setCourse] = useState<Course | null>(null);
   const [documents, setDocuments] = useState<Document[]>([]);
@@ -46,6 +55,19 @@ export default function CoursePage() {
   const [uploading, setUploading] = useState(false);
   const [scanReview, setScanReview] = useState<ScanReview | null>(null);
   const [transcripts, setTranscripts] = useState<Record<number, string>>({});
+  const [pendingUpload, setPendingUpload] = useState<PendingUpload | null>(null);
+  const [uploadNotice, setUploadNotice] = useState("");
+  const [libraryError, setLibraryError] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
+  const [resultQuery, setResultQuery] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const [sessionEnded, setSessionEnded] = useState(false);
+  const sessionInvalid = useRef(false);
+  const sessionToken = useRef<string | null>(null);
+  const posting = useRef(false);
   const canResubmit = scanReview?.can_paste &&
     scanReview.pages.every((page) => (transcripts[page]?.trim().length ?? 0) >= 15);
 
@@ -53,180 +75,236 @@ export default function CoursePage() {
     setSelectedFile(file);
     setScanReview(null);
     setTranscripts({});
+    setPendingUpload(null);
+    setUploadNotice("");
     setError("");
   }
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [hasSearched, setHasSearched] = useState(false);
 
-  const loadDocuments = useCallback(async (token: string) => {
-    const response = await fetch(
-      `${API_URL}/courses/${courseId}/documents`,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      }
-    );
-
-    if (!response.ok) {
-      throw new Error("Could not load documents");
+  const endSession = useCallback((expiredToken?: string) => {
+    if (sessionInvalid.current) return;
+    sessionInvalid.current = true;
+    if (expiredToken && localStorage.getItem("access_token") === expiredToken) {
+      localStorage.removeItem("access_token");
     }
+    setSessionEnded(true);
+    setCourse(null);
+    setDocuments([]);
+    setSelectedFile(null);
+    setScanReview(null);
+    setTranscripts({});
+    setPendingUpload(null);
+    setUploadNotice("");
+    setError("");
+    setLibraryError("");
+    setSearchQuery("");
+    setSearchResults([]);
+    setResultQuery("");
+    setSearchError("");
+    router.replace("/login");
+  }, [router]);
 
-    const data = await response.json();
-    setDocuments(data);
-  }, [courseId]);
+  const stillCurrent = useCallback((token: string) => {
+    if (sessionInvalid.current) return false;
+    if (sessionToken.current !== token || localStorage.getItem("access_token") !== token) {
+      endSession();
+      return false;
+    }
+    return true;
+  }, [endSession]);
+
+  const loadDocuments = useCallback(async (token: string, signal?: AbortSignal) => {
+    const response = await fetch(`${API_URL}/courses/${courseId}/documents`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      signal,
+    });
+    if (signal?.aborted || !stillCurrent(token)) return;
+    if (response.status === 401) return endSession(token);
+    if (!response.ok) throw new Error("Could not refresh course materials.");
+    const data: unknown = await response.json();
+    if (!Array.isArray(data)) throw new Error("Could not refresh course materials.");
+    if (signal?.aborted || !stillCurrent(token)) return;
+    const loaded = data as Document[];
+    setDocuments(loaded);
+    return loaded;
+  }, [courseId, endSession, stillCurrent]);
 
   useEffect(() => {
-    async function loadCourse() {
-      const token = localStorage.getItem("access_token");
-
-      if (!token) {
-        router.push("/login");
-        return;
+    const token = localStorage.getItem("access_token");
+    sessionToken.current = token;
+    const controller = new AbortController();
+    function onStorage(event: StorageEvent) {
+      if ((event.key === "access_token" || event.key === null) && localStorage.getItem("access_token") !== token) {
+        endSession();
       }
-
+    }
+    window.addEventListener("storage", onStorage);
+    async function loadCourse() {
+      if (!token) return endSession();
       try {
-        const response = await fetch(
-          `${API_URL}/courses/${courseId}`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
-
-        if (response.status === 401) {
-          localStorage.removeItem("access_token");
-          router.push("/login");
-          return;
-        }
-
-        if (!response.ok) {
-          throw new Error("Could not load course");
-        }
-
-        const data = await response.json();
-
+        const response = await fetch(`${API_URL}/courses/${courseId}`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted || !stillCurrent(token)) return;
+        if (response.status === 401) return endSession(token);
+        if (!response.ok) throw new Error(response.status === 404 ? "Course not found." : "Could not load course. Reload to try again.");
+        const data: Course = await response.json();
+        if (controller.signal.aborted || !stillCurrent(token)) return;
         setCourse(data);
-
-        await loadDocuments(token);
+        try {
+          await loadDocuments(token, controller.signal);
+        } catch {
+          if (!controller.signal.aborted && stillCurrent(token)) {
+            setLibraryError("Could not load course materials. Refresh materials to try again.");
+          }
+        }
       } catch (err) {
-        if (err instanceof Error) {
-          setError(err.message);
-        } else {
-          setError("Something went wrong");
+        if (!controller.signal.aborted && stillCurrent(token)) {
+          setError(err instanceof Error ? err.message : "Could not load course.");
         }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
+    void loadCourse();
+    return () => {
+      controller.abort();
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [courseId, endSession, loadDocuments, stillCurrent]);
 
-    loadCourse();
-  }, [courseId, loadDocuments, router]);
+  async function refreshMaterials() {
+    if (refreshing || uploading) return;
+    const token = localStorage.getItem("access_token");
+    if (!token) return endSession();
+    if (!stillCurrent(token)) return;
+    if (pendingUpload) setPendingUpload({ ...pendingUpload, checked: false });
+    setRefreshing(true);
+    setLibraryError("");
+    try {
+      const loaded = await loadDocuments(token);
+      if (!loaded || !pendingUpload) return;
+      setPendingUpload({ ...pendingUpload, checked: true, matchingCopy: loaded.some(
+        (doc) => doc.filename === pendingUpload.filename && !pendingUpload.previousIds.includes(doc.id)
+      ) });
+    } catch {
+      if (stillCurrent(token)) setLibraryError("Could not check the course materials. Reconnect and refresh before uploading again.");
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   async function handleUpload() {
-    if (!selectedFile || uploading || (scanReview && !canResubmit)) {
-      return;
-    }
-
+    if (!selectedFile || posting.current || refreshing ||
+        (pendingUpload && (!pendingUpload.checked || pendingUpload.matchingCopy)) ||
+        (scanReview && !canResubmit)) return;
     if (selectedFile.size > 20 * 1024 * 1024) {
       setError("PDFs must be 20 MB or smaller.");
       return;
     }
 
     const token = localStorage.getItem("access_token");
+    if (!token) return endSession();
+    if (!stillCurrent(token)) return;
 
-    if (!token) {
-      router.push("/login");
-      return;
-    }
-
+    const uncertain = {
+      filename: selectedFile.name,
+      previousIds: documents.map(({id}) => id),
+      checked: false,
+      matchingCopy: false,
+    };
+    posting.current = true;
     setUploading(true);
     setError("");
+    setUploadNotice("");
+    setLibraryError("");
+    setPendingUpload(null);
 
     try {
       const formData = new FormData();
-
       formData.append("file", selectedFile);
       if (scanReview && canResubmit) formData.append("reviewed_transcripts", JSON.stringify(transcripts));
-
-      const response = await fetch(
-        `${API_URL}/courses/${courseId}/documents`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          body: formData,
-        }
-      );
+      const response = await fetch(`${API_URL}/courses/${courseId}/documents`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+      if (!stillCurrent(token)) return;
+      if (response.status === 401) return endSession(token);
+      if (response.status === 408 || response.status >= 500) {
+        setPendingUpload(uncertain);
+        return;
+      }
 
       const data = await response.json().catch(() => null);
-
+      if (!stillCurrent(token)) return;
       if (!response.ok) {
         const detail = data?.detail;
         if (detail?.code === "scan_pages_need_text" && Array.isArray(detail.pages)) {
           setScanReview(detail);
           return;
         }
-        throw new Error(typeof detail === "string" ? detail : "Could not upload document");
+        setError(typeof detail === "string" ? detail : "The upload was rejected. Check the file and try again.");
+        return;
       }
 
+      // A successful POST is definitive; failure to refresh does not undo it.
       chooseFile(null);
-
-      await loadDocuments(token);
-    } catch (err) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("Something went wrong");
+      setUploadNotice(`Uploaded ${selectedFile.name}.`);
+      if (data && typeof data.id === "number" && typeof data.filename === "string") {
+        const saved = data as Document;
+        setDocuments((current) => [saved, ...current.filter((doc) => doc.id !== saved.id)]);
       }
+      try {
+        await loadDocuments(token);
+      } catch {
+        if (stillCurrent(token)) setLibraryError("Upload succeeded, but the materials list did not refresh. Refresh the list; do not upload the file again.");
+      }
+    } catch {
+      if (stillCurrent(token)) setPendingUpload(uncertain);
     } finally {
+      posting.current = false;
       setUploading(false);
     }
   }
 
   async function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
     const query = searchQuery.trim();
+    if (!query || searching) return;
     const token = localStorage.getItem("access_token");
-
-    if (!query || !token) {
-      return;
-    }
-
+    if (!token) return endSession();
+    if (!stillCurrent(token)) return;
     setSearching(true);
-    setHasSearched(true);
-    setError("");
+    setSearchError("");
 
     try {
-      const response = await fetch(
-        `${API_URL}/courses/${courseId}/search`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ query, limit: 5 }),
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.detail || "Could not search course material");
+      const response = await fetch(`${API_URL}/courses/${courseId}/search`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ query, limit: 5 }),
+      });
+      if (!stillCurrent(token)) return;
+      if (response.status === 401) return endSession(token);
+      const data = await response.json().catch(() => null);
+      if (!stillCurrent(token)) return;
+      if (!response.ok || !Array.isArray(data)) {
+        throw new Error(typeof data?.detail === "string" ? data.detail : "Search is unavailable. Try again.");
       }
-
       setSearchResults(data);
+      setResultQuery(query);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      if (stillCurrent(token)) setSearchError(err instanceof Error && err.message !== "Failed to fetch" ? err.message : "Could not connect to search. Your query is still here; try again.");
     } finally {
       setSearching(false);
     }
+  }
+
+  if (sessionEnded) {
+    return <main className="grid min-h-screen place-items-center bg-[#f3f0e8]">
+      <p role="status" className="px-6 text-sm font-bold text-[#687169]">Session ended. Redirecting to sign in.</p>
+    </main>;
   }
 
   if (loading) {
@@ -278,8 +356,6 @@ export default function CoursePage() {
           </button>
         </section>
 
-        {error && <p role="alert" className="mt-7 rounded-xl border border-[#b65f42]/20 bg-[#f0ded4] px-4 py-3 text-sm text-[#8f3f2b]">{error}</p>}
-
         <div className="mt-10 grid gap-7 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)]">
           <section className="rounded-[26px] border border-[#d9d4c8] bg-[#fbfaf6] p-6 sm:p-8">
             <div className="flex items-start justify-between gap-4">
@@ -292,8 +368,10 @@ export default function CoursePage() {
               <button type="submit" disabled={searching || !searchQuery.trim() || documents.length === 0} className="rounded-xl bg-[#1d251f] px-6 py-3.5 text-sm font-bold text-white disabled:opacity-40">{searching ? "Searching…" : "Search notes"}</button>
             </form>
 
-            {hasSearched && !searching && (
+            {searchError && <p role="alert" className="mt-4 text-sm text-[#8f3f2b]">{searchError}</p>}
+            {resultQuery && (
               <div className="mt-7 space-y-3 border-t border-[#e3ded3] pt-6">
+                <p className="break-words text-xs font-bold text-[#687169]">Results for: {resultQuery}</p>
                 {searchResults.length === 0 ? <p className="text-sm text-[#687169]">No close matches found. Try a broader question.</p> : searchResults.map((result) => (
                   <article key={result.chunk_id} className="rounded-2xl border border-[#e0dbcf] bg-white p-5">
                     <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-bold text-[#687169]"><span>{result.filename}{result.page_number !== null && ` · Page ${result.page_number}`}</span><span className="rounded-full bg-[#edf0e9] px-2.5 py-1 text-[#264a38]">{Math.round(result.similarity * 100)}% match</span></div>
@@ -311,12 +389,12 @@ export default function CoursePage() {
               <span className="grid h-10 w-10 place-items-center rounded-full bg-[#264a38] text-xl text-white">↑</span>
               <span className="mt-3 text-sm font-extrabold">Choose a PDF</span>
               <span className="mt-1 text-xs text-[#7b817b]">Notes, readings, or slides</span>
-              <input type="file" accept="application/pdf" disabled={uploading} onChange={(event) => {
+              <input type="file" accept="application/pdf" disabled={uploading || refreshing || !!pendingUpload} onChange={(event) => {
                 chooseFile(event.target.files?.[0] || null);
                 event.currentTarget.value = "";
               }} className="sr-only" />
             </label>
-            {selectedFile && <div className="mt-3 flex items-center justify-between rounded-xl bg-[#e7dfd0] px-4 py-3 text-xs"><span className="max-w-48 truncate font-bold">{selectedFile.name}</span><button onClick={() => chooseFile(null)} disabled={uploading} className="text-[#687169]">Remove</button></div>}
+            {selectedFile && <div className="mt-3 flex items-center justify-between rounded-xl bg-[#e7dfd0] px-4 py-3 text-xs"><span className="max-w-48 truncate font-bold">{selectedFile.name}</span><button onClick={() => chooseFile(null)} disabled={uploading || refreshing || (!!pendingUpload && !pendingUpload.checked)} className="text-[#687169]">Remove</button></div>}
             {scanReview && (
               <section aria-label="Scanned page review" className="mt-4 space-y-3 rounded-xl border border-[#d9c4b7] bg-[#fff8ed] p-4">
                 <p role="status" className="text-sm font-bold text-[#633d2d]">{scanReview.message}</p>
@@ -331,10 +409,27 @@ export default function CoursePage() {
                 ))}
               </section>
             )}
-            <button onClick={handleUpload} disabled={!selectedFile || uploading || (!!scanReview && !canResubmit)} className="mt-3 w-full rounded-xl bg-[#b65f42] px-4 py-3 text-sm font-extrabold text-white transition hover:bg-[#994a32] disabled:opacity-40">{uploading ? "Extracting & indexing…" : scanReview ? "Upload with reviewed text" : "Upload and index"}</button>
+            {pendingUpload && (
+              <div role="status" className="mt-4 rounded-xl border border-[#d9c4b7] bg-[#fff8ed] p-4 text-sm text-[#633d2d]">
+                {!pendingUpload.checked
+                  ? "The upload connection ended before we could confirm whether this file was saved. Refresh materials before trying again."
+                  : pendingUpload.matchingCopy
+                    ? "A new file with that name is listed below. Check that copy rather than uploading a duplicate."
+                    : "No new file with that name is listed yet. If the upload may still be processing, refresh again before retrying."}
+              </div>
+            )}
+            <button onClick={handleUpload} disabled={!selectedFile || uploading || refreshing || (!!scanReview && !canResubmit) || (!!pendingUpload && (!pendingUpload.checked || pendingUpload.matchingCopy))} className="mt-3 w-full rounded-xl bg-[#b65f42] px-4 py-3 text-sm font-extrabold text-white transition hover:bg-[#994a32] disabled:opacity-40">{uploading ? "Extracting & indexing…" : pendingUpload ? "Upload again" : scanReview ? "Upload with reviewed text" : "Upload and index"}</button>
+            {error && <p role="alert" className="mt-3 rounded-xl border border-[#b65f42]/20 bg-[#f0ded4] px-4 py-3 text-sm text-[#8f3f2b]">{error}</p>}
+            {uploadNotice && <p role="status" className="mt-3 break-words text-sm font-bold text-[#264a38]">{uploadNotice}</p>}
+            {(libraryError || pendingUpload) && (
+              <div className="mt-4 space-y-2">
+                {libraryError && <p role="alert" className="text-sm text-[#8f3f2b]">{libraryError}</p>}
+                <button onClick={refreshMaterials} disabled={refreshing || uploading} className="focus-ring rounded-lg border border-[#cfc9bc] px-3 py-2 text-sm font-bold text-[#264a38] disabled:opacity-40">{refreshing ? "Checking…" : "Refresh materials"}</button>
+              </div>
+            )}
 
             <div className="mt-7 space-y-3 border-t border-[#e3ded3] pt-6">
-              {documents.length === 0 ? <p className="text-sm leading-6 text-[#687169]">No material yet. Upload your first PDF to unlock search and tutoring.</p> : documents.map((document) => (
+              {documents.length === 0 && libraryError ? null : documents.length === 0 ? <p className="text-sm leading-6 text-[#687169]">No material yet. Upload your first PDF to unlock search and tutoring.</p> : documents.map((document) => (
                 <div key={document.id} className="flex items-center gap-3 rounded-xl border border-[#e0dbcf] bg-white p-3.5">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#f0ded4] text-[10px] font-extrabold text-[#8f3f2b]">PDF</span>
                   <div className="min-w-0"><p className="truncate text-sm font-bold">{document.filename}</p><p className="mt-0.5 text-xs text-[#7b817b]">Indexed {new Date(document.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p></div>

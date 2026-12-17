@@ -18,6 +18,7 @@ class Base(DeclarativeBase):
 
 engine = create_engine(
     DATABASE_URL,
+    hide_parameters=True,
     pool_pre_ping=True,
     pool_recycle=300,
 )

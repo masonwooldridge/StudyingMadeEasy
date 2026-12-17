@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Brand from "../../../components/brand";
 import { API_URL } from "../../../lib/api";
@@ -18,6 +18,7 @@ type Message = {
   role: "user" | "assistant";
   content: string;
   sources?: Source[];
+  outcome?: "answer" | "no_evidence" | "excerpts_only";
 };
 
 function CitedAnswer({ content, sources, messageIndex }: { content: string; sources: Source[]; messageIndex: number }) {
@@ -46,22 +47,43 @@ function CitedAnswer({ content, sources, messageIndex }: { content: string; sour
 }
 
 export default function TutorPage() {
-  const params = useParams();
-  const router = useRouter();
+  const params = useParams<{ id: string }>();
+  return <TutorConversation key={params.id} courseId={params.id} />;
+}
 
-  const courseId = params.id;
+function TutorConversation({ courseId }: { courseId: string }) {
+  const router = useRouter();
 
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const active = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    function handleSessionChange(event: StorageEvent) {
+      if (event.key !== "access_token" || event.oldValue === event.newValue) return;
+      active.current?.abort();
+      setMessages([]);
+      setQuestion("");
+      setLoading(false);
+      setError("");
+      if (!event.newValue) router.replace("/login");
+      else router.replace("/dashboard");
+    }
+    window.addEventListener("storage", handleSessionChange);
+    return () => {
+      window.removeEventListener("storage", handleSessionChange);
+      active.current?.abort();
+    };
+  }, [router]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const trimmedQuestion = question.trim();
 
-    if (!trimmedQuestion || loading) {
+    if (!trimmedQuestion || loading || active.current) {
       return;
     }
 
@@ -73,6 +95,11 @@ export default function TutorPage() {
     }
 
     const previousMessages = messages;
+    const request = new AbortController();
+    active.current = request;
+    const timeout = window.setTimeout(() => request.abort("timeout"), 55_000);
+    const isCurrent = () =>
+      active.current === request && localStorage.getItem("access_token") === token;
 
     const userMessage: Message = {
       role: "user",
@@ -85,7 +112,9 @@ export default function TutorPage() {
     setError("");
 
     try {
-      const history = previousMessages.slice(-10).map((message) => ({
+      const history = previousMessages.filter(
+        (message) => message.outcome !== "excerpts_only" && message.outcome !== "no_evidence"
+      ).slice(-10).map((message) => ({
         role: message.role,
         content: message.content.slice(0, 6000),
       }));
@@ -94,6 +123,7 @@ export default function TutorPage() {
         `${API_URL}/courses/${courseId}/tutor`,
         {
           method: "POST",
+          signal: request.signal,
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
@@ -106,24 +136,34 @@ export default function TutorPage() {
         }
       );
 
-      const data = await response.json();
-
+      if (!isCurrent()) return;
+      if (request.signal.aborted) request.signal.throwIfAborted();
       if (response.status === 401) {
         localStorage.removeItem("access_token");
-        router.push("/login");
+        setMessages([]);
+        setQuestion("");
+        router.replace("/login");
         return;
       }
 
+      const data = await response.json().catch(() => null);
+      if (!isCurrent()) return;
+      if (request.signal.aborted) request.signal.throwIfAborted();
+
       if (!response.ok) {
         throw new Error(
-          typeof data.detail === "string" ? data.detail : "Could not get tutor response. Try a shorter question."
+          typeof data?.detail === "string" ? data.detail : "The tutor couldn’t answer right now. Your question is still below. Try again."
         );
       }
 
+      if (typeof data?.answer !== "string" || !data.answer.trim() || !Array.isArray(data.sources)) {
+        throw new Error("The tutor returned an incomplete reply. Please try again.");
+      }
       const assistantMessage: Message = {
         role: "assistant",
         content: data.answer,
         sources: data.sources,
+        outcome: data.outcome,
       };
 
       setMessages((previous) => [
@@ -131,15 +171,22 @@ export default function TutorPage() {
         assistantMessage,
       ]);
     } catch (err) {
+      if (!isCurrent() || (request.signal.aborted && request.signal.reason !== "timeout")) return;
       setMessages(previousMessages);
       setQuestion((current) => current || trimmedQuestion);
-      if (err instanceof Error) {
-        setError(err.message);
+      if (request.signal.reason === "timeout") {
+        setError("The tutor took too long to respond. Try again in a moment.");
+      } else if (err instanceof TypeError) {
+        setError("Couldn’t connect to the tutor. Check your connection and retry.");
       } else {
-        setError("Something went wrong");
+        setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
       }
     } finally {
-      setLoading(false);
+      window.clearTimeout(timeout);
+      if (active.current === request) {
+        active.current = null;
+        setLoading(false);
+      }
     }
   }
 

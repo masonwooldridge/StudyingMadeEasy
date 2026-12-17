@@ -1,6 +1,7 @@
 """HTTP route smoke test using dependency overrides. Never calls OpenAI or DB."""
 import os
 import unittest
+from openai import APIConnectionError, APITimeoutError, RateLimitError
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -28,7 +29,7 @@ class TutorRouteTest(unittest.TestCase):
     def test_optional_rerank_changes_source_order(self):
         self.db.execute.return_value.all.return_value = [
             (self.first, "trees.pdf", 0.4), (self.second, "bitmap.pdf", 0.5)]
-        with patch.object(tutor, "generate_embedding", return_value=[0.1] * 384),              patch.object(tutor, "generate_tutor_answer", return_value="Answer") as answer:
+        with patch.object(tutor, "generate_embedding", return_value=[0.1] * 384),              patch.object(tutor, "generate_tutor_answer", return_value="Answer [1]") as answer:
             for flag, file in [("false", "trees.pdf"), ("true", "bitmap.pdf")]:
                 with patch.dict(os.environ, {"TUTOR_RERANK": flag}):
                     resp = self.client.post("/courses/1/tutor", json={"question": "bitmap index"})
@@ -36,6 +37,54 @@ class TutorRouteTest(unittest.TestCase):
                 self.assertEqual(resp.json()["sources"][0]["filename"], file)
                 self.assertEqual(resp.json()["sources"][0]["citation"], 1)
                 self.assertTrue(answer.call_args.kwargs["context"].startswith(f"[1] [Source: {file},"))
+
+    def test_provider_connection_failure_offers_excerpts_not_a_claim(self):
+        import httpx
+        self.db.execute.return_value.all.return_value = [(self.first, "trees.pdf", 0.25)]
+        request = httpx.Request("POST", "https://api.openai.com/v1/responses")
+        limited = httpx.Response(429, request=request)
+        for failure in (APIConnectionError(request=request), APITimeoutError(request),
+                        RateLimitError("rate limited", response=limited, body=None)):
+            with self.subTest(failure=type(failure).__name__), patch.object(
+                tutor, "generate_embedding", return_value=[0.1] * 384
+            ), patch.object(tutor, "generate_tutor_answer", side_effect=failure), self.assertLogs(
+                tutor.logger, level="WARNING"
+            ):
+                response = self.client.post("/courses/1/tutor", json={"question": "search trees"})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["outcome"], "excerpts_only")
+            self.assertEqual(response.json()["sources"][0]["page_number"], 1)
+
+    def test_provider_abstention_does_not_pass_off_search_hits_as_evidence(self):
+        self.db.execute.return_value.all.return_value = [(self.first, "trees.pdf", 0.2)]
+        with patch.object(tutor, "generate_embedding", return_value=[0.1] * 384), patch.object(
+            tutor, "generate_tutor_answer", return_value=tutor.INSUFFICIENT_EVIDENCE
+        ):
+            response = self.client.post("/courses/1/tutor", json={"question": "search trees"})
+        self.assertEqual(response.json()["outcome"], "no_evidence")
+        self.assertEqual(response.json()["sources"], [])
+
+    def test_unsupported_or_missing_citation_is_not_shown_as_an_answer(self):
+        self.db.execute.return_value.all.return_value = [(self.first, "trees.pdf", 0.2)]
+        with patch.object(tutor, "generate_embedding", return_value=[0.1] * 384):
+            for unsafe in ("", "uncited claim", "mixed claims [1] [9]"):
+                with self.subTest(unsafe=unsafe), patch.object(tutor, "generate_tutor_answer", return_value=unsafe):
+                    response = self.client.post("/courses/1/tutor", json={"question": "search trees"})
+                self.assertEqual(response.json()["outcome"], "excerpts_only")
+
+    def test_no_notes_are_distinct_from_search_outage(self):
+        self.db.execute.return_value.all.return_value = []
+        with patch.object(tutor, "generate_embedding", return_value=[0.1] * 384), patch.object(
+            tutor, "generate_tutor_answer"
+        ) as answer:
+            response = self.client.post("/courses/1/tutor", json={"question": "search trees"})
+        self.assertIn("no searchable notes", response.json()["answer"])
+        answer.assert_not_called()
+        with patch.object(tutor, "generate_embedding", side_effect=RuntimeError("embedding offline")), self.assertLogs(
+            tutor.logger, level="ERROR"
+        ):
+            failure = self.client.post("/courses/1/tutor", json={"question": "search trees"})
+        self.assertEqual(failure.status_code, 503)
 
     def test_referential_follow_up_embeds_recent_user_topic_not_generated_text(self):
         self.db.execute.return_value.all.return_value = [(self.second, "bitmap.pdf", 0.3)]

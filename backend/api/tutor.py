@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 
 from openai import APIError
 
@@ -15,7 +16,7 @@ from models.document_chunk import DocumentChunk
 from models.user import User
 from schemas.tutor import TutorRequest, TutorResponse, TutorSource
 from services.embedding_service import generate_embedding
-from services.llm_service import generate_tutor_answer
+from services.llm_service import INSUFFICIENT_EVIDENCE, TutorAnswerUnavailable, generate_tutor_answer
 from services.retrieval import passes_tutor_gate, rerank, resolve_search_query
 
 router = APIRouter(
@@ -25,6 +26,24 @@ router = APIRouter(
 
 MAX_CONTEXT_CHUNKS = 5
 logger = logging.getLogger(__name__)
+
+
+def no_evidence(message: str) -> TutorResponse:
+    return TutorResponse(outcome="no_evidence", answer=message, sources=[])
+
+
+def excerpt_fallback(sources: list[TutorSource]) -> TutorResponse:
+    shown = sources[:3]
+    links = " ".join(f"[{source.citation}]" for source in shown)
+    return TutorResponse(
+        outcome="excerpts_only",
+        answer=(
+            "I couldn't provide a reliable explanation right now. "
+            "These are the closest passages I found, not a verified answer. "
+            f"Open them to check the notes, or try again. {links}"
+        ),
+        sources=shown,
+    )
 
 
 @router.post(
@@ -53,7 +72,11 @@ def ask_tutor(
     search_query = resolve_search_query(
         data.question, [(message.role, message.content) for message in data.history]
     )
-    query_embedding = generate_embedding(search_query)
+    try:
+        query_embedding = generate_embedding(search_query)
+    except Exception as exc:
+        logger.error("Tutor retrieval unavailable: %s", type(exc).__name__)
+        raise HTTPException(503, "Search is temporarily unavailable. Your notes are still saved. Please try again.") from exc
 
     distance = DocumentChunk.embedding.cosine_distance(query_embedding)
 
@@ -75,6 +98,9 @@ def ask_tutor(
         .limit(data.limit)
     ).all()
 
+    if not results:
+        return no_evidence("There are no searchable notes in this course yet. Add a PDF in Materials, then try again.")
+
     relevant_results = []
 
     for chunk, filename, distance_value in results:
@@ -91,12 +117,9 @@ def ask_tutor(
     relevant_results = relevant_results[:MAX_CONTEXT_CHUNKS]
 
     if not relevant_results:
-        return TutorResponse(
-            answer=(
-                "I couldn't find enough relevant information in your "
-                "uploaded course materials to answer that question."
-            ),
-            sources=[],
+        return no_evidence(
+            "I couldn't find enough relevant information in your uploaded course materials. "
+            "Try a more specific question or add the page that covers it."
         )
 
     context_parts = []
@@ -141,11 +164,20 @@ def ask_tutor(
             context=context,
             history=history,
         )
-    except APIError as exc:
-        logger.warning("Tutor provider error: %s", type(exc).__name__)
-        raise HTTPException(503, "The tutor is temporarily unavailable. Please try again.") from exc
+    except (APIError, TutorAnswerUnavailable) as exc:
+        logger.warning("Tutor generation unavailable: %s", type(exc).__name__)
+        return excerpt_fallback(sources)
 
-    return TutorResponse(
-        answer=answer,
-        sources=sources,
-    )
+    if answer.strip() == INSUFFICIENT_EVIDENCE:
+        return no_evidence(
+            "I found related passages, but they don't answer this question. "
+            "Try narrowing the question or adding the relevant notes."
+        )
+
+    cited = set(re.findall(r"\[(\d+)\]", answer))
+    available = {str(source.citation) for source in sources}
+    if not cited or not cited <= available:
+        logger.info("Tutor answer withheld due to missing or invalid citation references")
+        return excerpt_fallback(sources)
+
+    return TutorResponse(answer=answer, sources=sources)

@@ -26,5 +26,6 @@ class TutorSource(BaseModel):
 
 
 class TutorResponse(BaseModel):
+    outcome: Literal["answer", "no_evidence", "excerpts_only"] = "answer"
     answer: str
     sources: list[TutorSource]
