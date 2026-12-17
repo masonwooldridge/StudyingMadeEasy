@@ -1,0 +1,22 @@
+[
+["bfs","Breadth-first search (BFS) visits graph vertices in layers using a FIFO queue. In an unweighted graph, the first discovery of a vertex gives its shortest path length in edges. Mark vertices visited when adding them to the queue."],
+["dfs","Depth-first search (DFS) explores one branch before backtracking. Use recursion or a LIFO stack. Finishing order is useful for topological sorting, and DFS need not find shortest paths."],
+["dijkstra","Dijkstra's algorithm uses a min-priority queue and edge relaxation to find shortest paths with nonnegative edge weights. A settled vertex has its final minimum distance."],
+["astar","A* orders the open set by accumulated cost plus a heuristic estimate of remaining cost. An admissible heuristic never overestimates remaining distance. A consistent heuristic obeys the triangle inequality along edges."],
+["topo","A topological ordering places each prerequisite before its dependents in a directed acyclic graph. Kahn's algorithm repeatedly removes vertices of indegree zero; if no such vertex remains before all are removed, a cycle exists."],
+["dp","Dynamic programming avoids recomputing overlapping subproblems. Memoization computes states on demand, whereas tabulation fills a table in an order that satisfies dependencies. Specify the state, recurrence, base case, and evaluation order."],
+["bplus","A B+ tree is a balanced database index. Internal nodes hold separator keys and child pointers; leaf nodes hold search keys and record references. Linked leaves support efficient range scans."],
+["bitmap","A bitmap index stores a bit vector for each distinct column value. Bitwise AND, OR, and NOT combine predicates efficiently, particularly for columns with few distinct values."],
+["hash-index","A hash index maps a key to a bucket via a hash function. It is suited to equality queries, but hashing destroys key order and generally cannot accelerate range predicates."],
+["fd","A functional dependency X determines Y when every two rows agreeing on X also agree on Y. Attribute closure starts with X and repeatedly adds attributes produced by applicable dependencies."],
+["candidate","A superkey determines all attributes of a relation. A candidate key is a minimal superkey: removing any attribute makes it cease to determine the entire relation."],
+["bcnf","Boyce-Codd normal form (BCNF) requires the determinant of every nontrivial functional dependency to be a superkey."],
+["3nf","Third normal form accepts a nontrivial functional dependency X to A if X is a superkey or A is prime, meaning it belongs to at least one candidate key."],
+["trans","Transactions group operations to preserve atomicity: either all changes commit, or rollback undoes the transaction. Durability means committed changes survive failure."],
+["isolation","Transaction isolation controls what concurrent operations can observe. A dirty read sees uncommitted changes; a nonrepeatable read sees the same row change; a phantom read sees a change in the rows that match a predicate."],
+["role","A database role is a named collection of privileges. Grant permissions to a role and assign it to users rather than repeating each object-level grant independently."],
+["weak","A weak entity has a partial key and depends on an identifying owner. The relational table's primary key combines the owner's primary key and the weak entity's partial key."],
+["agg","SQL WHERE filters individual rows before grouping. HAVING filters whole groups after GROUP BY, so it can apply conditions such as COUNT(*) greater than three."],
+["trigger","A database trigger fires automatically in response to INSERT, UPDATE, or DELETE. Timing and row versus statement granularity determine when and how often the trigger executes."],
+["view","A regular SQL view is a named query that presents a virtual table. A materialized view stores query results and must be refreshed to reflect later base-table changes."]
+]

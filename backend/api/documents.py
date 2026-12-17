@@ -1,8 +1,9 @@
-import shutil
+import logging
 import uuid
 from pathlib import Path
 from services.embedding_service import generate_embedding
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from pypdf.errors import PdfReadError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -22,6 +23,10 @@ router = APIRouter(
 )
 
 UPLOAD_DIR = Path("uploads")
+MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+MAX_PDF_PAGES = 250
+MAX_CHUNKS = 2_500
+logger = logging.getLogger(__name__)
 
 
 def get_user_course(
@@ -73,52 +78,50 @@ def upload_document(
     file_path = course_directory / stored_filename
 
     try:
-        with file_path.open("wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
-    except Exception:
-        if file_path.exists():
-            file_path.unlink()
+        with file_path.open("xb") as buffer:
+            size = 0
+            while block := file.file.read(1024 * 1024):
+                size += len(block)
+                if size > MAX_UPLOAD_BYTES:
+                    raise HTTPException(413, "PDFs must be 20 MB or smaller.")
+                buffer.write(block)
 
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Could not save file",
-        )
+        try:
+            pages = extract_pdf_pages(str(file_path), max_pages=MAX_PDF_PAGES)
+        except PdfReadError as exc:
+            raise HTTPException(422, str(exc) if exc.args and exc.args[0] in {
+                "Unlock the PDF before uploading it.",
+                f"PDFs must have {MAX_PDF_PAGES} pages or fewer.",
+            } else "This PDF could not be read. Try opening and saving a fresh copy.") from exc
+        chunks = [(page["page_number"], chunk)
+                  for page in pages for chunk in chunk_text(page["text"])]
+        if not chunks:
+            raise HTTPException(422, "No selectable text found. Run OCR on the PDF before uploading it.")
+        if len(chunks) > MAX_CHUNKS:
+            raise HTTPException(422, "This PDF contains too much text. Split it before uploading.")
+
+        document = Document(filename=original_filename, file_path=str(file_path), course_id=course_id)
+        db.add(document)
+        db.flush()
+        for index, (page, chunk) in enumerate(chunks):
+            db.add(DocumentChunk(
+                document_id=document.id,
+                content=chunk,
+                page_number=page,
+                chunk_index=index,
+                embedding=generate_embedding(chunk),
+            ))
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        file_path.unlink(missing_ok=True)
+        if isinstance(exc, HTTPException):
+            raise
+        logger.exception("Document indexing failed (course %s)", course_id)
+        raise HTTPException(500, "Couldn't index the PDF. Nothing was added; please try again.") from exc
     finally:
         file.file.close()
 
-    document = Document(
-        filename=original_filename,
-        file_path=str(file_path),
-        course_id=course_id,
-    )
-
-    db.add(document)
-    db.commit()
-    db.refresh(document)
-
-    pages = extract_pdf_pages(document.file_path)
-
-    chunk_index = 0
-
-    for page in pages:
-        page_chunks = chunk_text(page["text"])
-
-        for chunk in page_chunks:
-            embedding = generate_embedding(chunk)
-            
-            document_chunk = DocumentChunk(
-                document_id=document.id,
-                content=chunk,
-                page_number=page["page_number"],
-                chunk_index=chunk_index,
-                embedding=embedding,
-            )
-
-            db.add(document_chunk)
-
-            chunk_index += 1
-
-    db.commit()
 
     return document
 

@@ -118,6 +118,11 @@ export default function CoursePage() {
       return;
     }
 
+    if (selectedFile.size > 20 * 1024 * 1024) {
+      setError("PDFs must be 20 MB or smaller.");
+      return;
+    }
+
     const token = localStorage.getItem("access_token");
 
     if (!token) {
@@ -144,10 +149,10 @@ export default function CoursePage() {
         }
       );
 
-      const data = await response.json();
+      const data = await response.json().catch(() => null);
 
       if (!response.ok) {
-        throw new Error(data.detail || "Could not upload document");
+        throw new Error(typeof data?.detail === "string" ? data.detail : "Could not upload document");
       }
 
       setSelectedFile(null);
@@ -213,7 +218,7 @@ export default function CoursePage() {
     );
   }
 
-  if (error || !course) {
+  if (!course) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center bg-[#f3f0e8] px-6">
         <p className="rounded-xl border border-[#b65f42]/20 bg-[#f0ded4] px-5 py-4 text-[#8f3f2b]">
@@ -254,7 +259,7 @@ export default function CoursePage() {
           </button>
         </section>
 
-        {error && <p className="mt-7 rounded-xl border border-[#b65f42]/20 bg-[#f0ded4] px-4 py-3 text-sm text-[#8f3f2b]">{error}</p>}
+        {error && <p role="alert" className="mt-7 rounded-xl border border-[#b65f42]/20 bg-[#f0ded4] px-4 py-3 text-sm text-[#8f3f2b]">{error}</p>}
 
         <div className="mt-10 grid gap-7 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)]">
           <section className="rounded-[26px] border border-[#d9d4c8] bg-[#fbfaf6] p-6 sm:p-8">

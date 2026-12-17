@@ -1,10 +1,14 @@
-from pathlib import Path
-
 from pypdf import PdfReader
+from pypdf.errors import PdfReadError
 
 
-def extract_pdf_pages(file_path: str) -> list[dict]:
+def extract_pdf_pages(file_path: str, *, max_pages: int | None = None) -> list[dict]:
     reader = PdfReader(file_path)
+
+    if reader.is_encrypted:
+        raise PdfReadError("Unlock the PDF before uploading it.")
+    if max_pages is not None and len(reader.pages) > max_pages:
+        raise PdfReadError(f"PDFs must have {max_pages} pages or fewer.")
 
     pages = []
 
@@ -29,6 +33,8 @@ def chunk_text(
     chunk_size: int = 1000,
     overlap: int = 200,
 ) -> list[str]:
+    if not 0 <= overlap < chunk_size:
+        raise ValueError("Overlap must be nonnegative and less than chunk size.")
     chunks = []
 
     start = 0

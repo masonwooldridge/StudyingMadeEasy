@@ -1,3 +1,8 @@
+import logging
+import os
+
+from openai import APIError
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,14 +16,15 @@ from models.user import User
 from schemas.tutor import TutorRequest, TutorResponse, TutorSource
 from services.embedding_service import generate_embedding
 from services.llm_service import generate_tutor_answer
+from services.retrieval import passes_tutor_gate, rerank, resolve_search_query
 
 router = APIRouter(
     prefix="/courses/{course_id}/tutor",
     tags=["tutor"],
 )
 
-MIN_SIMILARITY = 0.35
 MAX_CONTEXT_CHUNKS = 5
+logger = logging.getLogger(__name__)
 
 
 @router.post(
@@ -44,7 +50,10 @@ def ask_tutor(
             detail="Course not found",
         )
 
-    query_embedding = generate_embedding(data.question)
+    search_query = resolve_search_query(
+        data.question, [(message.role, message.content) for message in data.history]
+    )
+    query_embedding = generate_embedding(search_query)
 
     distance = DocumentChunk.embedding.cosine_distance(query_embedding)
 
@@ -71,10 +80,13 @@ def ask_tutor(
     for chunk, filename, distance_value in results:
         similarity = 1.0 - float(distance_value)
 
-        if similarity >= MIN_SIMILARITY:
+        if passes_tutor_gate(similarity):
             relevant_results.append(
                 (chunk, filename, similarity)
             )
+
+    if os.getenv("TUTOR_RERANK", "").lower() == "true":
+        relevant_results = rerank(search_query, relevant_results, lambda item: item[0].content)
 
     relevant_results = relevant_results[:MAX_CONTEXT_CHUNKS]
 
@@ -90,7 +102,7 @@ def ask_tutor(
     context_parts = []
     sources = []
 
-    for chunk, filename, similarity in relevant_results:
+    for citation, (chunk, filename, similarity) in enumerate(relevant_results, 1):
         page_label = (
             f"Page {chunk.page_number}"
             if chunk.page_number is not None
@@ -98,7 +110,7 @@ def ask_tutor(
         )
 
         context_parts.append(
-            f"[Source: {filename}, {page_label}]\n"
+            f"[{citation}] [Source: {filename}, {page_label}]\n"
             f"{chunk.content}"
         )
 
@@ -109,6 +121,7 @@ def ask_tutor(
                 page_number=chunk.page_number,
                 content=chunk.content,
                 similarity=similarity,
+                citation=citation,
             )
         )
 
@@ -122,11 +135,15 @@ def ask_tutor(
         for message in data.history
     ]
 
-    answer = generate_tutor_answer(
-        question=data.question,
-        context=context,
-        history=history,
-    )
+    try:
+        answer = generate_tutor_answer(
+            question=data.question,
+            context=context,
+            history=history,
+        )
+    except APIError as exc:
+        logger.warning("Tutor provider error: %s", type(exc).__name__)
+        raise HTTPException(503, "The tutor is temporarily unavailable. Please try again.") from exc
 
     return TutorResponse(
         answer=answer,

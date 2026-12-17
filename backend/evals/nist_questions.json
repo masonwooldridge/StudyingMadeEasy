@@ -1,0 +1,14 @@
+[
+  ["What are the four functions of the AI RMF Core?", [["rmf:25"]]],
+  ["Does the framework require teams to perform the Core functions in a fixed order?", [["rmf:25"]]],
+  ["What does MAP 1.1 say to document about intended users, expectations and the setting?", [["rmf:31"]]],
+  ["What does NIST call a confident but false answer, including contradictions across replies?", [["profile:10"]]],
+  ["What is the term for giving too much weight to automated output?", [["profile:13"]]],
+  ["What does action MS-2.5-001 warn about using a few anecdotes to infer model capability?", [["profile:35"]]],
+  ["Are Core actions necessarily ordered, and what is the separate GenAI warning about generalizing from anecdotes?", [["rmf:25"], ["profile:35"]]],
+  ["What table schema does StudyingMadeEasy use for its PostgreSQL embeddings?", []],
+  ["What is the required deductible for comprehensive auto insurance in Kentucky?", []],
+  ["What is the mass of Mars in kilograms?", []],
+  ["What scores did the study report for Claude Sonnet 4.5 on the GPQA Diamond physics subset?", []],
+  ["What numeric acceptable-risk threshold does NIST mandate for every model deployment?", []]
+]

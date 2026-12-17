@@ -11,6 +11,7 @@ type Source = {
   page_number: number | null;
   content: string;
   similarity: number;
+  citation?: number | null;
 };
 
 type Message = {
@@ -18,6 +19,31 @@ type Message = {
   content: string;
   sources?: Source[];
 };
+
+function CitedAnswer({ content, sources, messageIndex }: { content: string; sources: Source[]; messageIndex: number }) {
+  const byCitation = new Map(sources.flatMap((source) =>
+    source.citation ? [[source.citation, source] as const] : []
+  ));
+  return <p className="whitespace-pre-wrap break-words">{content.split(/(\[\d+\])/).map((part, index) => {
+    const id = Number(/^\[(\d+)\]$/.exec(part)?.[1]);
+    const source = byCitation.get(id);
+    if (!source) return part;
+    const target = `evidence-${messageIndex}-${id}`;
+    return <button
+      key={index}
+      type="button"
+      className="focus-ring mx-0.5 inline-flex min-w-6 items-center justify-center rounded-md bg-[#e7eee6] px-1.5 py-0.5 align-baseline text-xs font-bold leading-5 text-[#264a38] hover:bg-[#d4e2d5]"
+      aria-label={`Open source ${id}: ${source.filename}${source.page_number === null ? "" : `, page ${source.page_number}`}`}
+      onClick={() => {
+        const details = document.getElementById(target) as HTMLDetailsElement | null;
+        if (!details) return;
+        details.open = true;
+        details.querySelector("summary")?.focus({ preventScroll: true });
+        details.scrollIntoView({ block: "nearest" });
+      }}
+    >{part}</button>;
+  })}</p>;
+}
 
 export default function TutorPage() {
   const params = useParams();
@@ -59,9 +85,9 @@ export default function TutorPage() {
     setError("");
 
     try {
-      const history = previousMessages.map((message) => ({
+      const history = previousMessages.slice(-10).map((message) => ({
         role: message.role,
-        content: message.content,
+        content: message.content.slice(0, 6000),
       }));
 
       const response = await fetch(
@@ -90,7 +116,7 @@ export default function TutorPage() {
 
       if (!response.ok) {
         throw new Error(
-          data.detail || "Could not get tutor response"
+          typeof data.detail === "string" ? data.detail : "Could not get tutor response. Try a shorter question."
         );
       }
 
@@ -105,6 +131,8 @@ export default function TutorPage() {
         assistantMessage,
       ]);
     } catch (err) {
+      setMessages(previousMessages);
+      setQuestion((current) => current || trimmedQuestion);
       if (err instanceof Error) {
         setError(err.message);
       } else {
@@ -126,14 +154,14 @@ export default function TutorPage() {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
           <button onClick={() => router.push(`/courses/${courseId}`)} className="focus-ring flex items-center gap-2 rounded-full py-2 text-sm font-bold text-[#455148]"><span>←</span><span className="hidden sm:inline">Back to course</span></button>
           <Brand compact />
-          <button onClick={clearConversation} disabled={messages.length === 0} className="focus-ring rounded-full border border-[#cbc5b8] px-4 py-2 text-xs font-bold text-[#687169] disabled:opacity-35">Clear chat</button>
+          <button onClick={clearConversation} disabled={loading || messages.length === 0} className="focus-ring rounded-full border border-[#cbc5b8] px-4 py-2 text-xs font-bold text-[#687169] disabled:opacity-35">Clear chat</button>
         </div>
       </header>
 
       <div className="mx-auto flex min-h-[calc(100vh-74px)] max-w-6xl flex-col px-5 pb-7 pt-9 sm:px-8">
         <section className="mb-8 flex flex-col justify-between gap-5 border-b border-[#d9d4c8] pb-8 sm:flex-row sm:items-end">
-          <div><p className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#b65f42]">Source-grounded tutor</p><h1 className="display-type mt-3 text-5xl font-semibold leading-none tracking-[-0.04em]">Work through the hard parts.</h1><p className="mt-4 max-w-2xl text-sm leading-6 text-[#687169]">Ask naturally. Every answer is checked against your uploaded course material and includes the pages used.</p></div>
-          <div className="flex items-center gap-2 text-xs font-bold text-[#45614f]"><span className="h-2 w-2 rounded-full bg-[#4f805e]" />Course material connected</div>
+          <div><p className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#b65f42]">Source-grounded tutor</p><h1 className="display-type mt-3 text-5xl font-semibold leading-none tracking-[-0.04em]">Work through the hard parts.</h1><p className="mt-4 max-w-2xl text-sm leading-6 text-[#687169]">Ask a question about your uploaded notes. Open a numbered reference to check the supporting passage.</p></div>
+          <div className="flex items-center gap-2 text-xs font-bold text-[#45614f]"><span className="h-2 w-2 rounded-full bg-[#4f805e]" />PDF-based answers</div>
         </section>
 
         <div className="flex-1 space-y-5">
@@ -154,14 +182,19 @@ export default function TutorPage() {
             <article key={index} className={message.role === "user" ? "ml-auto max-w-2xl" : "mr-auto max-w-4xl"}>
               <p className={`mb-2 text-[10px] font-extrabold uppercase tracking-[0.17em] ${message.role === "user" ? "text-right text-[#8b7365]" : "text-[#54705e]"}`}>{message.role === "user" ? "You" : "Study tutor"}</p>
               <div className={message.role === "user" ? "rounded-[22px] rounded-tr-md bg-[#1d251f] p-5 text-[15px] leading-7 text-white" : "rounded-[24px] rounded-tl-md border border-[#d9d4c8] bg-[#fbfaf6] p-6 text-[15px] leading-7 subtle-shadow sm:p-7"}>
-                <p className="whitespace-pre-wrap">{message.content}</p>
+                {message.role === "assistant"
+                  ? <CitedAnswer content={message.content} sources={message.sources ?? []} messageIndex={index} />
+                  : <p className="whitespace-pre-wrap break-words">{message.content}</p>}
                 {message.role === "assistant" && message.sources && message.sources.length > 0 && (
                   <div className="mt-7 border-t border-[#e0dbcf] pt-5">
-                    <div className="mb-4 flex items-center justify-between"><p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#687169]">Sources used</p><span className="text-xs text-[#7b817b]">{message.sources.length} {message.sources.length === 1 ? "passage" : "passages"}</span></div>
+                    <div className="mb-4 flex items-center justify-between"><p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#687169]">Retrieved passages</p><span className="text-xs text-[#7b817b]">{message.sources.length} {message.sources.length === 1 ? "passage" : "passages"}</span></div>
                     <div className="space-y-2">
                       {message.sources.map((source, sourceIndex) => (
-                        <details key={`${source.document_id}-${sourceIndex}`} className="group rounded-xl border border-[#e0dbcf] bg-white p-4">
-                          <summary className="flex list-none items-center justify-between gap-3 text-sm font-bold"><span className="min-w-0 truncate">{source.filename}{source.page_number !== null && ` · Page ${source.page_number}`}</span><span className="shrink-0 rounded-full bg-[#edf0e9] px-2.5 py-1 text-[10px] text-[#264a38]">{Math.round(source.similarity * 100)}% match</span></summary>
+                        <details id={source.citation ? `evidence-${index}-${source.citation}` : undefined} key={`${source.document_id}-${sourceIndex}`} className="group rounded-xl border border-[#e0dbcf] bg-white p-4">
+                          <summary className="focus-ring flex cursor-pointer list-none items-center justify-between gap-3 rounded text-sm font-bold">
+                            <span className="min-w-0 break-words">{source.citation ? `[${source.citation}] ` : ""}{source.filename}{source.page_number !== null && ` · Page ${source.page_number}`}</span>
+                            <span aria-hidden="true" className="shrink-0 text-[#52685a] group-open:rotate-180">⌄</span>
+                          </summary>
                           <p className="mt-4 whitespace-pre-wrap border-t border-[#ece8df] pt-4 text-xs leading-6 text-[#687169]">{source.content}</p>
                         </details>
                       ))}
@@ -179,11 +212,11 @@ export default function TutorPage() {
           )}
         </div>
 
-        {error && <p className="mt-5 rounded-xl border border-[#b65f42]/20 bg-[#f0ded4] px-4 py-3 text-sm text-[#8f3f2b]">{error}</p>}
+        {error && <p role="alert" className="mt-5 rounded-xl border border-[#b65f42]/20 bg-[#f0ded4] px-4 py-3 text-sm text-[#8f3f2b]">{error}</p>}
 
         <form onSubmit={handleSubmit} className="sticky bottom-4 z-10 mt-8 rounded-[22px] border border-[#cfc9bc] bg-[#fbfaf6]/95 p-3 shadow-[0_18px_60px_rgba(31,42,34,0.16)] backdrop-blur sm:p-4">
           <div className="flex items-end gap-3">
-            <textarea value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === "Enter") event.currentTarget.form?.requestSubmit(); }} placeholder="Ask a question about your course…" rows={2} className="focus-ring min-h-14 flex-1 resize-none rounded-xl border-0 bg-transparent px-3 py-2.5 text-[15px] leading-6 outline-none placeholder:text-[#9a9e98]" />
+            <textarea aria-label="Question for the tutor" maxLength={2000} value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === "Enter") event.currentTarget.form?.requestSubmit(); }} placeholder="Ask a question about your course…" rows={2} className="focus-ring min-h-14 flex-1 resize-none rounded-xl border-0 bg-transparent px-3 py-2.5 text-[15px] leading-6 outline-none placeholder:text-[#9a9e98]" />
             <button type="submit" disabled={loading || !question.trim()} className="focus-ring grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#b65f42] text-xl font-bold text-white transition hover:bg-[#994a32] disabled:opacity-35" aria-label="Send question">↑</button>
           </div>
           <p className="hidden px-3 pt-2 text-[10px] font-semibold text-[#8b918a] sm:block">Press ⌘ + Enter to send · Verify important details against the cited page</p>

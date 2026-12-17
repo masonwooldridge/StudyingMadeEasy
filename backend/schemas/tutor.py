@@ -1,15 +1,19 @@
-from pydantic import BaseModel
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field, StringConstraints
+
+Content = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=6000)]
 
 
 class TutorMessage(BaseModel):
-    role: str
-    content: str
+    role: Literal["user", "assistant"]
+    content: Content
 
 
 class TutorRequest(BaseModel):
-    question: str
-    history: list[TutorMessage] = []
-    limit: int = 8
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    history: list[TutorMessage] = Field(default_factory=list, max_length=10)
+    limit: int = Field(default=8, ge=1, le=20)
 
 
 class TutorSource(BaseModel):
@@ -18,6 +22,7 @@ class TutorSource(BaseModel):
     page_number: int | None
     content: str
     similarity: float
+    citation: int | None = None
 
 
 class TutorResponse(BaseModel):

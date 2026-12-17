@@ -4,7 +4,7 @@ Turn course PDFs into a searchable study library and a source-grounded AI tutor.
 
 **[Open the live website](https://studying-made-easy-sepia.vercel.app)**
 
-StudyingMadeEasy lets each user create private courses, upload PDF notes or readings, search those materials by meaning, and ask an AI tutor questions. Tutor responses are grounded in retrieved passages and include the source document and page number used to answer.
+StudyingMadeEasy lets each user create private courses, upload PDF notes or readings, search those materials by meaning, and ask an AI tutor questions. The tutor answers from retrieved excerpts. Numbered references open the matching passage and show its PDF and page number.
 
 ## A question, with its source
 
@@ -18,15 +18,15 @@ I uploaded [two pages of sample graph-search notes](docs/graph-search-sample.pdf
 
 - Register and log in with JWT-based authentication
 - Create and browse private courses
-- Upload PDF notes, readings, and slides
+- Upload text-based PDFs (up to 20 MB and 250 pages); scanned PDFs need OCR first
 - Extract text page by page with `pypdf`
 - Split documents into searchable chunks
 - Generate normalized, 384-dimensional embeddings with `all-MiniLM-L6-v2`
 - Store and search embeddings with PostgreSQL and `pgvector`
 - Rank course material using cosine distance
 - Ask a RAG-powered AI tutor questions about uploaded material
-- See the PDF filename and page behind each tutor response
-- Continue a tutor conversation with frontend-managed chat history
+- Open a numbered citation at the matching excerpt, with its filename and page
+- Continue a tutor conversation with frontend-managed history and focused follow-up search
 
 ## How it works
 
@@ -43,7 +43,11 @@ flowchart LR
     B -->|Answer + PDF/page sources| A
 ```
 
-When a PDF is uploaded, the backend extracts each page, chunks its text, and creates a normalized embedding for every chunk. A search or tutor question is embedded with the same model, then compared with stored course chunks using pgvector cosine distance. The most relevant passages become the context supplied to the OpenAI API.
+When a PDF is uploaded, the backend extracts each page, chunks its text, and creates a normalized embedding for every chunk. A search or tutor question is embedded with the same model, then compared with stored course chunks using pgvector cosine distance. The most relevant passages become the context supplied to the OpenAI API, along with the question and recent chat history. Uploaded documents are not sent as whole files. The similarity score ranks excerpts; it does not verify that an excerpt answers the question.
+
+Uploads are added to the course only after text extraction and indexing both
+succeed. The retrieval benchmark and its current limitations are documented in
+[backend/evals](backend/evals/README.md).
 
 ## Technology
 
@@ -201,3 +205,9 @@ Uploaded PDFs are currently saved to the backend's local `uploads/` directory. T
 - Website: [studying-made-easy-sepia.vercel.app](https://studying-made-easy-sepia.vercel.app)
 - API health: [studying-made-easy-api.onrender.com/health/database](https://studying-made-easy-api.onrender.com/health/database)
 
+
+## Retrieval quality
+
+See the [retrieval benchmark](backend/evals/README.md) for the labeled test
+fixture, reproducible commands, and comparison against optional reranking.
+The current cosine baseline remains the default.

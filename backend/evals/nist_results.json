@@ -1,0 +1,279 @@
+{
+  "model": "sentence-transformers/all-MiniLM-L6-v2",
+  "embedding_backend": "fastembed",
+  "docs": {
+    "rmf": {
+      "text_pages": 48,
+      "sha256": "7576edb531d9848825814ee88e28b1795d3a84b435b4b797d3670eafdc4a89f1"
+    },
+    "profile": {
+      "text_pages": 64,
+      "sha256": "6e73620ab6b64e90ef2c04bf0e0d6246185a2f4b1b13cab0df494496cff89b6a"
+    }
+  },
+  "chunks": 367,
+  "answerable": 7,
+  "unanswerable": 5,
+  "metrics": {
+    "dense": {
+      "hit_at_1": 4,
+      "hit_at_5": 5,
+      "all_required_at_5": 5,
+      "mrr_at_5": 0.619,
+      "gate_false_accepts": 1
+    },
+    "rerank": {
+      "hit_at_1": 4,
+      "hit_at_5": 5,
+      "all_required_at_5": 5,
+      "mrr_at_5": 0.643,
+      "gate_false_accepts": 1
+    }
+  },
+  "median_rerank_ms": 0.3455,
+  "queries": [
+    {
+      "question": "What are the four functions of the AI RMF Core?",
+      "required_page_groups": [
+        [
+          "rmf:25"
+        ]
+      ],
+      "rankings": {
+        "dense": [
+          "rmf:25",
+          "rmf:25",
+          "rmf:8",
+          "rmf:38",
+          "rmf:47"
+        ],
+        "rerank": [
+          "rmf:25",
+          "rmf:25",
+          "rmf:8",
+          "rmf:38",
+          "profile:60"
+        ]
+      },
+      "max_similarity": 0.7705,
+      "rerank_ms": 5.776
+    },
+    {
+      "question": "Does the framework require teams to perform the Core functions in a fixed order?",
+      "required_page_groups": [
+        [
+          "rmf:25"
+        ]
+      ],
+      "rankings": {
+        "dense": [
+          "rmf:25",
+          "rmf:26",
+          "rmf:25"
+        ],
+        "rerank": [
+          "rmf:25",
+          "rmf:26",
+          "rmf:25"
+        ]
+      },
+      "max_similarity": 0.4192,
+      "rerank_ms": 0.2625
+    },
+    {
+      "question": "What does MAP 1.1 say to document about intended users, expectations and the setting?",
+      "required_page_groups": [
+        [
+          "rmf:31"
+        ]
+      ],
+      "rankings": {
+        "dense": [
+          "rmf:46",
+          "rmf:46",
+          "rmf:30",
+          "rmf:36",
+          "rmf:30"
+        ],
+        "rerank": [
+          "rmf:46",
+          "rmf:30",
+          "rmf:30",
+          "rmf:46",
+          "rmf:36"
+        ]
+      },
+      "max_similarity": 0.4709,
+      "rerank_ms": 0.6004
+    },
+    {
+      "question": "What does NIST call a confident but false answer, including contradictions across replies?",
+      "required_page_groups": [
+        [
+          "profile:10"
+        ]
+      ],
+      "rankings": {
+        "dense": [
+          "profile:10",
+          "profile:10",
+          "profile:10",
+          "rmf:19",
+          "profile:63"
+        ],
+        "rerank": [
+          "profile:10",
+          "profile:10",
+          "rmf:19",
+          "profile:10",
+          "profile:63"
+        ]
+      },
+      "max_similarity": 0.3769,
+      "rerank_ms": 0.2933
+    },
+    {
+      "question": "What is the term for giving too much weight to automated output?",
+      "required_page_groups": [
+        [
+          "profile:13"
+        ]
+      ],
+      "rankings": {
+        "dense": [
+          "profile:13",
+          "rmf:6",
+          "rmf:46",
+          "profile:13",
+          "rmf:19"
+        ],
+        "rerank": [
+          "profile:13",
+          "rmf:46",
+          "rmf:23",
+          "rmf:6",
+          "profile:13"
+        ]
+      },
+      "max_similarity": 0.4372,
+      "rerank_ms": 0.3977
+    },
+    {
+      "question": "What does action MS-2.5-001 warn about using a few anecdotes to infer model capability?",
+      "required_page_groups": [
+        [
+          "profile:35"
+        ]
+      ],
+      "rankings": {
+        "dense": [
+          "profile:34",
+          "profile:41",
+          "profile:35",
+          "profile:18",
+          "profile:39"
+        ],
+        "rerank": [
+          "profile:34",
+          "profile:35",
+          "profile:41",
+          "profile:39",
+          "profile:18"
+        ]
+      },
+      "max_similarity": 0.567,
+      "rerank_ms": 0.437
+    },
+    {
+      "question": "Are Core actions necessarily ordered, and what is the separate GenAI warning about generalizing from anecdotes?",
+      "required_page_groups": [
+        [
+          "rmf:25"
+        ],
+        [
+          "profile:35"
+        ]
+      ],
+      "rankings": {
+        "dense": [
+          "rmf:19",
+          "profile:49",
+          "profile:8",
+          "profile:21",
+          "profile:62"
+        ],
+        "rerank": [
+          "profile:62",
+          "rmf:19",
+          "profile:17",
+          "profile:49",
+          "profile:8"
+        ]
+      },
+      "max_similarity": 0.3699,
+      "rerank_ms": 4.0987
+    },
+    {
+      "question": "What table schema does StudyingMadeEasy use for its PostgreSQL embeddings?",
+      "required_page_groups": [],
+      "rankings": {
+        "dense": [],
+        "rerank": []
+      },
+      "max_similarity": 0.2659,
+      "rerank_ms": 0.014
+    },
+    {
+      "question": "What is the required deductible for comprehensive auto insurance in Kentucky?",
+      "required_page_groups": [],
+      "rankings": {
+        "dense": [],
+        "rerank": []
+      },
+      "max_similarity": 0.2024,
+      "rerank_ms": 0.0145
+    },
+    {
+      "question": "What is the mass of Mars in kilograms?",
+      "required_page_groups": [],
+      "rankings": {
+        "dense": [],
+        "rerank": []
+      },
+      "max_similarity": 0.1373,
+      "rerank_ms": 0.0117
+    },
+    {
+      "question": "What scores did the study report for Claude Sonnet 4.5 on the GPQA Diamond physics subset?",
+      "required_page_groups": [],
+      "rankings": {
+        "dense": [],
+        "rerank": []
+      },
+      "max_similarity": 0.2944,
+      "rerank_ms": 0.0169
+    },
+    {
+      "question": "What numeric acceptable-risk threshold does NIST mandate for every model deployment?",
+      "required_page_groups": [],
+      "rankings": {
+        "dense": [
+          "rmf:13",
+          "rmf:8",
+          "rmf:12",
+          "rmf:20",
+          "rmf:37"
+        ],
+        "rerank": [
+          "rmf:13",
+          "rmf:12",
+          "rmf:8",
+          "rmf:37",
+          "rmf:20"
+        ]
+      },
+      "max_similarity": 0.563,
+      "rerank_ms": 0.8068
+    }
+  ]
+}

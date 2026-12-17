@@ -1,0 +1,489 @@
+{
+  "model": "sentence-transformers/all-MiniLM-L6-v2",
+  "backend": "fastembed",
+  "pages": 20,
+  "chunks": 20,
+  "answerable": 25,
+  "variants": {
+    "dense": {
+      "1": {
+        "recall": 0.74,
+        "mrr": 0.8,
+        "false_accepts": 2,
+        "negatives": 7
+      },
+      "3": {
+        "recall": 0.8,
+        "mrr": 0.8,
+        "false_accepts": 2,
+        "negatives": 7
+      },
+      "5": {
+        "recall": 0.8,
+        "mrr": 0.8,
+        "false_accepts": 2,
+        "negatives": 7
+      }
+    },
+    "reranked": {
+      "1": {
+        "recall": 0.7,
+        "mrr": 0.76,
+        "false_accepts": 2,
+        "negatives": 7
+      },
+      "3": {
+        "recall": 0.8,
+        "mrr": 0.78,
+        "false_accepts": 2,
+        "negatives": 7
+      },
+      "5": {
+        "recall": 0.8,
+        "mrr": 0.78,
+        "false_accepts": 2,
+        "negatives": 7
+      }
+    }
+  },
+  "median_rerank_ms": 0.0199,
+  "queries": [
+    {
+      "query": "Which algorithm explores a network in rings outward from its starting point?",
+      "relevant": [
+        "bfs"
+      ],
+      "dense": [
+        "topo",
+        "dfs"
+      ],
+      "reranked": [
+        "topo",
+        "dfs"
+      ],
+      "max_similarity": 0.3926,
+      "rerank_ms": 0.3854
+    },
+    {
+      "query": "How do I find the fewest hops in a graph where every edge counts the same?",
+      "relevant": [
+        "bfs"
+      ],
+      "dense": [],
+      "reranked": [],
+      "max_similarity": 0.3451,
+      "rerank_ms": 0.031
+    },
+    {
+      "query": "What traversal walks down one branch until there are no more choices?",
+      "relevant": [
+        "dfs"
+      ],
+      "dense": [
+        "dfs",
+        "topo"
+      ],
+      "reranked": [
+        "dfs",
+        "topo"
+      ],
+      "max_similarity": 0.4934,
+      "rerank_ms": 0.1183
+    },
+    {
+      "query": "Which weighted shortest path algorithm chooses the remaining vertex with the smallest tentative distance?",
+      "relevant": [
+        "dijkstra"
+      ],
+      "dense": [
+        "dijkstra",
+        "bfs",
+        "astar"
+      ],
+      "reranked": [
+        "dijkstra",
+        "bfs",
+        "astar"
+      ],
+      "max_similarity": 0.7181,
+      "rerank_ms": 0.1305
+    },
+    {
+      "query": "How should a heuristic estimate behave for A* to be admissible?",
+      "relevant": [
+        "astar"
+      ],
+      "dense": [
+        "astar"
+      ],
+      "reranked": [
+        "astar"
+      ],
+      "max_similarity": 0.5639,
+      "rerank_ms": 0.0181
+    },
+    {
+      "query": "What process can determine if it is possible to complete all courses in prerequisite order?",
+      "relevant": [
+        "topo"
+      ],
+      "dense": [],
+      "reranked": [],
+      "max_similarity": 0.3203,
+      "rerank_ms": 0.0202
+    },
+    {
+      "query": "How do I avoid evaluating the same recursive subproblem repeatedly?",
+      "relevant": [
+        "dp"
+      ],
+      "dense": [
+        "dp"
+      ],
+      "reranked": [
+        "dp"
+      ],
+      "max_similarity": 0.3556,
+      "rerank_ms": 0.0171
+    },
+    {
+      "query": "Which index lets me follow linked leaves to get all values between two endpoints?",
+      "relevant": [
+        "bplus"
+      ],
+      "dense": [
+        "bplus"
+      ],
+      "reranked": [
+        "bplus"
+      ],
+      "max_similarity": 0.5255,
+      "rerank_ms": 0.0187
+    },
+    {
+      "query": "How are the internal nodes and leaf nodes different in a B+ tree?",
+      "relevant": [
+        "bplus"
+      ],
+      "dense": [
+        "bplus"
+      ],
+      "reranked": [
+        "bplus"
+      ],
+      "max_similarity": 0.7476,
+      "rerank_ms": 0.0177
+    },
+    {
+      "query": "What index is appropriate for combining filters with few possible values using bitwise operations?",
+      "relevant": [
+        "bitmap"
+      ],
+      "dense": [
+        "bitmap"
+      ],
+      "reranked": [
+        "bitmap"
+      ],
+      "max_similarity": 0.6245,
+      "rerank_ms": 0.0199
+    },
+    {
+      "query": "What lookup structure helps equality filters but not date ranges?",
+      "relevant": [
+        "hash-index"
+      ],
+      "dense": [
+        "hash-index"
+      ],
+      "reranked": [
+        "hash-index"
+      ],
+      "max_similarity": 0.4275,
+      "rerank_ms": 0.0154
+    },
+    {
+      "query": "What is the procedure for finding all attributes implied by a set of attributes?",
+      "relevant": [
+        "fd"
+      ],
+      "dense": [],
+      "reranked": [],
+      "max_similarity": 0.3137,
+      "rerank_ms": 0.0197
+    },
+    {
+      "query": "What is the difference between a superkey and a candidate key?",
+      "relevant": [
+        "candidate"
+      ],
+      "dense": [
+        "candidate",
+        "bcnf",
+        "3nf",
+        "hash-index"
+      ],
+      "reranked": [
+        "candidate",
+        "bcnf",
+        "3nf",
+        "hash-index"
+      ],
+      "max_similarity": 0.7244,
+      "rerank_ms": 0.138
+    },
+    {
+      "query": "Which normal form says every nontrivial determinant has to be a superkey?",
+      "relevant": [
+        "bcnf"
+      ],
+      "dense": [
+        "bcnf",
+        "3nf",
+        "candidate"
+      ],
+      "reranked": [
+        "bcnf",
+        "3nf",
+        "candidate"
+      ],
+      "max_similarity": 0.6121,
+      "rerank_ms": 0.1053
+    },
+    {
+      "query": "Can a non-key determinant be allowed when the right-hand side is a prime attribute?",
+      "relevant": [
+        "3nf"
+      ],
+      "dense": [
+        "3nf"
+      ],
+      "reranked": [
+        "3nf"
+      ],
+      "max_similarity": 0.3717,
+      "rerank_ms": 0.0199
+    },
+    {
+      "query": "How do I undo all updates if a bank transfer fails midway?",
+      "relevant": [
+        "trans"
+      ],
+      "dense": [],
+      "reranked": [],
+      "max_similarity": 0.286,
+      "rerank_ms": 0.0179
+    },
+    {
+      "query": "What is it called when a query reads data that another transaction hasn't committed yet?",
+      "relevant": [
+        "isolation"
+      ],
+      "dense": [
+        "isolation",
+        "trans",
+        "view"
+      ],
+      "reranked": [
+        "trans",
+        "isolation",
+        "view"
+      ],
+      "max_similarity": 0.4745,
+      "rerank_ms": 0.1116
+    },
+    {
+      "query": "How do I give the same database permissions to a team without granting them one at a time?",
+      "relevant": [
+        "role"
+      ],
+      "dense": [
+        "role"
+      ],
+      "reranked": [
+        "role"
+      ],
+      "max_similarity": 0.5355,
+      "rerank_ms": 0.0216
+    },
+    {
+      "query": "When mapping a dependent entity to a table, how do I identify it uniquely with its owner?",
+      "relevant": [
+        "weak"
+      ],
+      "dense": [
+        "weak"
+      ],
+      "reranked": [
+        "weak"
+      ],
+      "max_similarity": 0.4664,
+      "rerank_ms": 0.0194
+    },
+    {
+      "query": "How do I show only the customer groups that have at least three orders?",
+      "relevant": [
+        "agg"
+      ],
+      "dense": [
+        "agg"
+      ],
+      "reranked": [
+        "agg"
+      ],
+      "max_similarity": 0.5671,
+      "rerank_ms": 0.0178
+    },
+    {
+      "query": "What database object automatically runs logic after an UPDATE?",
+      "relevant": [
+        "trigger"
+      ],
+      "dense": [
+        "trigger",
+        "view"
+      ],
+      "reranked": [
+        "trigger",
+        "view"
+      ],
+      "max_similarity": 0.498,
+      "rerank_ms": 0.0872
+    },
+    {
+      "query": "What is the difference between a stored view result and a virtual table written as a query?",
+      "relevant": [
+        "view"
+      ],
+      "dense": [
+        "view"
+      ],
+      "reranked": [
+        "view"
+      ],
+      "max_similarity": 0.7369,
+      "rerank_ms": 0.0212
+    },
+    {
+      "query": "Compare a B+ tree with a hash index for range queries.",
+      "relevant": [
+        "bplus",
+        "hash-index"
+      ],
+      "dense": [
+        "bplus",
+        "hash-index",
+        "bitmap"
+      ],
+      "reranked": [
+        "bplus",
+        "hash-index",
+        "bitmap"
+      ],
+      "max_similarity": 0.6456,
+      "rerank_ms": 0.1125
+    },
+    {
+      "query": "How do 3NF and BCNF differ if the right side is a candidate-key attribute?",
+      "relevant": [
+        "3nf",
+        "bcnf"
+      ],
+      "dense": [
+        "bcnf",
+        "3nf",
+        "candidate",
+        "weak"
+      ],
+      "reranked": [
+        "3nf",
+        "bcnf",
+        "candidate",
+        "weak"
+      ],
+      "max_similarity": 0.495,
+      "rerank_ms": 0.1237
+    },
+    {
+      "query": "How does a priority queue work in Dijkstra compared to the FIFO queue in BFS?",
+      "relevant": [
+        "dijkstra",
+        "bfs"
+      ],
+      "dense": [
+        "bfs",
+        "dijkstra"
+      ],
+      "reranked": [
+        "bfs",
+        "dijkstra"
+      ],
+      "max_similarity": 0.6485,
+      "rerank_ms": 0.0932
+    },
+    {
+      "query": "What is the molar mass of sodium chloride?",
+      "relevant": [],
+      "dense": [],
+      "reranked": [],
+      "max_similarity": 0.0635,
+      "rerank_ms": 0.0203
+    },
+    {
+      "query": "What is the main contribution of Adam Smith to economic theory?",
+      "relevant": [],
+      "dense": [],
+      "reranked": [],
+      "max_similarity": 0.1859,
+      "rerank_ms": 0.017
+    },
+    {
+      "query": "Can a negative cycle be detected with Bellman-Ford?",
+      "relevant": [],
+      "dense": [],
+      "reranked": [],
+      "max_similarity": 0.2054,
+      "rerank_ms": 0.0149
+    },
+    {
+      "query": "How do I create a composite index in MySQL using SQL syntax?",
+      "relevant": [],
+      "dense": [],
+      "reranked": [],
+      "max_similarity": 0.2935,
+      "rerank_ms": 0.0159
+    },
+    {
+      "query": "What is the exact isolation guarantee of PostgreSQL's implementation of Repeatable Read?",
+      "relevant": [],
+      "dense": [
+        "isolation"
+      ],
+      "reranked": [
+        "isolation"
+      ],
+      "max_similarity": 0.5185,
+      "rerank_ms": 0.0177
+    },
+    {
+      "query": "How do I configure replication slots in PostgreSQL?",
+      "relevant": [],
+      "dense": [],
+      "reranked": [],
+      "max_similarity": 0.2232,
+      "rerank_ms": 0.0143
+    },
+    {
+      "query": "What is the runtime of matrix-chain multiplication dynamic programming?",
+      "relevant": [],
+      "dense": [
+        "dp"
+      ],
+      "reranked": [
+        "dp"
+      ],
+      "max_similarity": 0.4554,
+      "rerank_ms": 0.0154
+    }
+  ]
+}
