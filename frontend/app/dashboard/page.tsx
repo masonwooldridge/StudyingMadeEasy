@@ -113,17 +113,22 @@ export default function DashboardPage() {
         }),
       });
 
-      const data = await response.json();
-
+      const data = await response.json().catch(() => null);
+      // Do not open a response belonging to the previous account.
+      if (localStorage.getItem("access_token") !== token) return;
       if (!response.ok) {
-        throw new Error(data.detail || "Could not create course");
+        throw new Error(typeof data?.detail === "string" ? data.detail : "Could not create course.");
       }
 
       setCourseName("");
       setCourseDescription("");
       setShowCourseForm(false);
 
-      await loadCourses(token);
+      if (Number.isSafeInteger(data?.id) && data.id > 0) {
+        router.push(`/courses/${data.id}`);
+      } else {
+        await loadCourses(token);
+      }
     } catch (err) {
       if (err instanceof Error) {
         setError(err.message);
